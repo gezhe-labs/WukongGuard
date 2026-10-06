@@ -6,6 +6,16 @@ using RegretPill.Shared;
 
 namespace WukongGuard.Overlay;
 
+internal static class OverlayStyle
+{
+    // Unified with the launcher's brand gold.
+    internal static readonly Color Accent = Color.FromArgb(249, 194, 99);
+    internal static readonly Color Canvas = Color.FromArgb(27, 24, 20);
+    internal static readonly Color Text = Color.FromArgb(245, 229, 199);
+    internal static readonly Color Muted = Color.FromArgb(173, 163, 145);
+    internal static readonly Color Dim = Color.FromArgb(195, 174, 140);
+}
+
 internal sealed class AlertForm : Form
 {
     private const int WsExNoActivate = 0x08000000;
@@ -19,10 +29,13 @@ internal sealed class AlertForm : Form
     private const uint ModShift = 0x0004;
     private const uint ModNoRepeat = 0x4000;
     private const uint VkG = 0x47;
+    private const double TargetOpacity = 0.96;
     private readonly Label title = new();
     private readonly Label message = new();
     private readonly Label detail = new();
     private readonly Label countdown = new();
+    private readonly Label queueBadge = new();
+    private readonly Panel countdownBar = new();
     private readonly NotifyIcon trayIcon = new();
     private readonly ToolStripMenuItem statusItem = new("状态：等待游戏消息") { Enabled = false };
     private readonly ToolStripMenuItem historyMenu = new("最近提醒");
@@ -40,6 +53,9 @@ internal sealed class AlertForm : Form
     private string activeHotkey = "";
     private long dismissDeadline;
     private IntPtr cachedGameWindow;
+    private readonly float dpiScale = 1f;
+    private readonly System.Windows.Forms.Timer fadeTimer = new() { Interval = 15 };
+    private bool fadingOut, fadeOutOnHide;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
@@ -70,34 +86,56 @@ internal sealed class AlertForm : Form
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
-        Width = 630;
-        Height = 164;
-        BackColor = Color.FromArgb(27, 24, 20);
-        ForeColor = Color.FromArgb(245, 229, 199);
-        Font = new Font("Microsoft YaHei UI", 10f);
+        using (var measure = CreateGraphics()) dpiScale = measure.DpiX / 96f;
+        int S(int value) => (int)Math.Round(value * dpiScale);
+        float F(float value) => value * dpiScale;
+        Width = S(630);
+        Height = S(164);
+        BackColor = OverlayStyle.Canvas;
+        ForeColor = OverlayStyle.Text;
+        Font = new Font("Microsoft YaHei UI", F(10f));
         Opacity = 0;
 
         title.Text = "后悔药  ·  防遗漏提醒";
-        title.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
-        title.ForeColor = Color.FromArgb(225, 183, 104);
-        title.SetBounds(20, 12, 500, 25);
+        title.Font = new Font(Font.FontFamily, F(10f), FontStyle.Bold);
+        title.ForeColor = OverlayStyle.Accent;
+        title.SetBounds(S(20), S(12), S(440), S(25));
 
-        message.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
-        message.SetBounds(20, 42, 588, 51);
+        queueBadge.Text = "";
+        queueBadge.Font = new Font(Font.FontFamily, F(9f));
+        queueBadge.ForeColor = OverlayStyle.Muted;
+        queueBadge.TextAlign = ContentAlignment.MiddleRight;
+        queueBadge.SetBounds(S(430), S(12), S(180), S(25));
+
+        message.Font = new Font(Font.FontFamily, F(11f), FontStyle.Bold);
+        message.SetBounds(S(20), S(42), S(588), S(51));
 
         detail.Text = "按 Ctrl+Shift+G 查看更多提示";
-        detail.ForeColor = Color.FromArgb(173, 163, 145);
-        detail.SetBounds(20, 97, 590, 23);
+        detail.ForeColor = OverlayStyle.Muted;
+        detail.SetBounds(S(20), S(97), S(590), S(23));
 
         countdown.Text = $"弹窗 {AlertTimeoutMilliseconds / 1000} 秒后自动关闭";
-        countdown.Font = new Font(Font.FontFamily, 9f);
-        countdown.ForeColor = Color.FromArgb(195, 174, 140);
-        countdown.SetBounds(20, 127, 350, 24);
+        countdown.Font = new Font(Font.FontFamily, F(9f));
+        countdown.ForeColor = OverlayStyle.Dim;
+        countdown.SetBounds(S(20), S(124), S(350), S(24));
 
-        Controls.AddRange(new Control[] { title, message, detail, countdown });
-        Resize += (_, _) => SetRoundedRegion(this, 18);
-        SetRoundedRegion(this, 18);
-        var trayMenu = new ContextMenuStrip();
+        countdownBar.SetBounds(0, Height - S(4), Width, S(4));
+        countdownBar.BackColor = Color.FromArgb(26, OverlayStyle.Text);
+        countdownBar.Paint += CountdownBarPaint;
+        Controls.AddRange(new Control[] { title, queueBadge, message, detail, countdown, countdownBar });
+        Resize += (_, _) =>
+        {
+            SetRoundedRegion(this, S(18));
+            countdownBar.SetBounds(0, Height - S(4), Width, S(4));
+        };
+        SetRoundedRegion(this, S(18));
+        var trayMenu = new ContextMenuStrip
+        {
+            Renderer = new OverlayDarkMenuRenderer(),
+            BackColor = Color.FromArgb(30, 35, 43),
+            ForeColor = Color.FromArgb(241, 243, 247),
+            ShowImageMargin = false
+        };
         trayMenu.Items.Add(statusItem);
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("打开后悔药", null, (_, _) => SignalLauncher(@"Local\RegretPillOpenPanel"));
@@ -119,6 +157,7 @@ internal sealed class AlertForm : Form
         LoadHistory();
         countdownTimer.Tick += (_, _) => UpdateCountdown();
         gamepadTimer.Tick += (_, _) => PollGamepadMenu();
+        fadeTimer.Tick += (_, _) => FadeTick();
         if (exitWithGame)
         {
             gameWatchTimer.Tick += (_, _) =>
@@ -141,6 +180,8 @@ internal sealed class AlertForm : Form
             StopInputListening();
             countdownTimer.Stop();
             countdownTimer.Dispose();
+            fadeTimer.Stop();
+            fadeTimer.Dispose();
             gamepadTimer.Dispose();
             gameWatchTimer.Stop();
             gameWatchTimer.Dispose();
@@ -152,6 +193,32 @@ internal sealed class AlertForm : Form
         Shown += (_, _) => HideAlert();
     }
 
+    private void CountdownBarPaint(object? sender, PaintEventArgs e)
+    {
+        if (dismissDeadline == 0) return;
+        double remaining = (dismissDeadline - Stopwatch.GetTimestamp())
+            * 1000.0 / Stopwatch.Frequency;
+        double fraction = Math.Clamp(remaining / AlertTimeoutMilliseconds, 0, 1);
+        int width = (int)Math.Round(countdownBar.Width * fraction);
+        if (width <= 0) return;
+        using var brush = new SolidBrush(OverlayStyle.Accent);
+        e.Graphics.FillRectangle(brush, 0, 0, width, countdownBar.Height);
+    }
+
+    private void FadeTick()
+    {
+        if (fadingOut)
+        {
+            Opacity = Math.Max(0, Opacity - 0.16);
+            if (Opacity > 0) return;
+            fadeTimer.Stop();
+            HideAlertCore();
+            return;
+        }
+        Opacity = Math.Min(TargetOpacity, Opacity + 0.12);
+        if (Opacity >= TargetOpacity) fadeTimer.Stop();
+    }
+
     private bool IsToastVisible => Visible && Opacity > 0 && detailForm == null;
 
     internal void ShowAlert(string id, string[] spoilerLevels)
@@ -161,6 +228,7 @@ internal sealed class AlertForm : Form
         {
             RememberAlert(id, spoilerLevels);
             pendingAlerts.Enqueue(new AlertEntry(id, (string[])spoilerLevels.Clone()));
+            UpdateQueueBadge();
             return;
         }
         ShowAlertCore(id, spoilerLevels, true);
@@ -203,8 +271,10 @@ internal sealed class AlertForm : Form
             : "后悔药  ·  不可补救提醒";
         message.Text = levels[0];
         var screen = Screen.FromHandle(GetGameWindowOrSelf()).Bounds;
-        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
-        Opacity = 0.96;
+        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (int)Math.Round(80 * dpiScale));
+        UpdateQueueBadge();
+        fadingOut = false;
+        Opacity = 0;
         var before = WindowFocus.GetForegroundWindow();
         Show();
         // BringToFront on a top-level Form can activate it. Raise without activation.
@@ -212,8 +282,14 @@ internal sealed class AlertForm : Form
             0x0001 | 0x0002 | 0x0010 /* NOSIZE | NOMOVE | NOACTIVATE */);
         OverlayLog.Write($"toast shown window={Handle} foreground_before={before} "
             + $"foreground_after={WindowFocus.GetForegroundWindow()} raised={raised}");
+        fadeTimer.Start();
         StartInputListening();
         RestartCountdown();
+    }
+
+    private void UpdateQueueBadge()
+    {
+        queueBadge.Text = pendingAlerts.Count > 0 ? $"还有 {pendingAlerts.Count} 条" : "";
     }
 
     private void RememberAlert(string id, string[] spoilerLevels)
@@ -320,7 +396,7 @@ internal sealed class AlertForm : Form
     {
         string keyboard = activeHotkey.Length > 0
             ? $"按 {activeHotkey} 查看更多"
-            : "键盘快捷键被占用 · 可从托盘“最近提醒”查看";
+            : "键盘快捷键被占用 · 可从托盘或游戏配置的「提醒记录」查看";
         string gamepad = gamepadEnabled ? " · 手柄长按 Menu 1 秒" : "";
         detail.Text = keyboard + gamepad;
     }
@@ -374,9 +450,26 @@ internal sealed class AlertForm : Form
 
     private void HideAlert(bool showNext = true)
     {
-        bool wasVisible = IsToastVisible;
+        // The countdown expiry fades out gently; every other path hides at once.
+        if (IsToastVisible && !fadingOut && fadeOutOnHide)
+        {
+            fadeOutOnHide = false;
+            fadingOut = true;
+            fadeTimer.Start();
+            return;
+        }
+        fadeOutOnHide = false;
+        HideAlertCore(showNext);
+    }
+
+    private void HideAlertCore(bool showNext = true)
+    {
+        bool wasVisible = IsToastVisible || fadingOut;
+        fadingOut = false;
+        fadeTimer.Stop();
         countdownTimer.Stop();
         StopInputListening();
+        dismissDeadline = 0;
         Hide();
         if (wasVisible) OverlayLog.Write($"toast hidden window={Handle} foreground={WindowFocus.GetForegroundWindow()}");
         if (showNext && !IsDisposed && pendingAlerts.Count > 0)
@@ -404,11 +497,13 @@ internal sealed class AlertForm : Form
             * 1000.0 / Stopwatch.Frequency;
         if (remaining <= 0)
         {
+            fadeOutOnHide = true;
             HideAlert();
             return;
         }
         int seconds = (int)Math.Ceiling(remaining / 1000.0);
         countdown.Text = $"弹窗 {seconds} 秒后自动关闭";
+        countdownBar.Invalidate();
     }
 
     private static void SetRoundedRegion(Control control, int radius)

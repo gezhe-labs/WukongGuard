@@ -12,6 +12,7 @@ internal static class UserPreferences
     internal static bool LoadHiddenAreaHints() => ReadBool("HiddenAreaHints", false);
     internal static bool LoadGamepadMenuHold() => ReadBool("GamepadMenuHold", true);
     internal static bool LoadSkipCloseToTrayPrompt() => ReadBool("SkipCloseToTrayPrompt", false);
+    internal static bool LoadTrayNotifications() => ReadBool("TrayNotifications", true);
     internal static string? LoadGameRoot()
     {
         try
@@ -33,6 +34,7 @@ internal static class UserPreferences
     internal static void SaveHiddenAreaHints(bool value) => Save("HiddenAreaHints", value);
     internal static void SaveGamepadMenuHold(bool value) => Save("GamepadMenuHold", value);
     internal static void SaveSkipCloseToTrayPrompt(bool value) => Save("SkipCloseToTrayPrompt", value);
+    internal static void SaveTrayNotifications(bool value) => Save("TrayNotifications", value);
     internal static void SaveMoreHotkey(string value)
     {
         if (value is not ("CtrlShiftG" or "CtrlAltShiftG"))

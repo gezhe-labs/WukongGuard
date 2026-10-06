@@ -23,8 +23,7 @@ internal sealed class LauncherForm : Form
     private readonly Label upcomingHint = UiStyle.Label("新的冒险，也值得少一点遗憾。", 10, false, UiStyle.Muted);
     private readonly Label actionGuidance = UiStyle.Label("", 10, false, UiStyle.Muted);
     private readonly RoundedButton actionButton = UiStyle.Button("启动保护", true);
-    private readonly LinkLabel stopLink = new() { Text = "停止保护", LinkColor = UiStyle.Muted,
-        ActiveLinkColor = UiStyle.Accent, VisitedLinkColor = UiStyle.Muted, AutoSize = false, LinkBehavior = LinkBehavior.HoverUnderline };
+    private readonly RoundedButton secondaryButton = UiStyle.Button("查看诊断");
     private readonly ProgressBar progress = new() { Style = ProgressBarStyle.Marquee, Visible = false };
     private readonly NotifyIcon tray = new();
     private readonly ToolStripMenuItem trayStatus = new() { Enabled = false };
@@ -75,24 +74,28 @@ internal sealed class LauncherForm : Form
         footer.BackColor = UiStyle.Canvas;
         actionGuidance.TextAlign = ContentAlignment.TopRight;
         actionGuidance.AutoEllipsis = false;
-        footer.Controls.AddRange(new Control[] { actionButton, actionGuidance, stopLink, progress });
+        secondaryButton.Visible = false;
+        footer.Controls.AddRange(new Control[] { actionButton, secondaryButton, actionGuidance, progress });
         Controls.AddRange(new Control[] { header, libraryTitle, cards, footer });
         gameCard.SetGamePath(gameRoot);
         gameCard.ConfigureRequested += (_, _) => OpenConfiguration(false);
         gameCard.BrowseRequested += (_, _) => ChooseDirectory();
         actionButton.Click += async (_, _) => await PrimaryActionAsync();
-        stopLink.LinkClicked += (_, _) => StopProtection();
+        secondaryButton.Click += (_, _) => SecondaryAction();
         AcceptButton = actionButton;
 
-        var menu = new ContextMenuStrip();
+        var menu = DarkMenu.Create();
         menu.Items.Add(trayStatus);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("打开后悔药", null, (_, _) => RestoreWindow());
+        var trayHistory = new ToolStripMenuItem("最近提醒");
+        menu.Items.Add(trayHistory);
         menu.Items.Add("黑神话：悟空 · 游戏配置", null, (_, _) => { RestoreWindow(); OpenConfiguration(false); });
         trayStop.Click += (_, _) => StopProtection();
         menu.Items.Add(trayStop);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出后悔药", null, (_, _) => RequestExit());
+        menu.Opening += (_, _) => RebuildTrayHistory(trayHistory);
         tray.Icon = Icon ?? SystemIcons.Application;
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => RestoreWindow();
@@ -136,10 +139,11 @@ internal sealed class LauncherForm : Form
         int actionRight = cards.Left + upcoming.Right - footer.Left;
         int actionWidth = Math.Min(P(244), footer.Width / 3);
         actionButton.SetBounds(actionRight - actionWidth, P(14), actionWidth, P(52));
+        int secondaryWidth = P(150);
+        secondaryButton.SetBounds(actionRight - actionWidth - P(12) - secondaryWidth, P(14), secondaryWidth, P(52));
         int guideWidth = Math.Min(P(555), actionRight);
         int guideLeft = actionRight - guideWidth;
         actionGuidance.SetBounds(guideLeft, P(80), guideWidth, P(42));
-        stopLink.SetBounds(0, P(18), P(105), P(27));
         progress.SetBounds(guideLeft, P(3), guideWidth, P(4));
     }
 
@@ -203,12 +207,22 @@ internal sealed class LauncherForm : Form
         }
         var root = gameRoot;
         busy = true;
-        SetStage(LauncherStage.Preparing);
+        SetStage(LauncherStage.Preparing, "步骤 1/3 · 校验游戏目录与组件…");
         try
         {
-            if (await Task.Run(() => Installation.NeedsPreparation(root))) await PrepareWithElevationAsync(root);
+            if (await Task.Run(() => Installation.NeedsPreparation(root)))
+            {
+                SetStage(LauncherStage.Preparing, "步骤 2/3 · 准备组件（首次使用可能需要系统授权）…");
+                await PrepareWithElevationAsync(root,
+                    message => BeginInvoke(new Action(() =>
+                    { if (stage == LauncherStage.Preparing) SetStage(LauncherStage.Preparing, "步骤 2/3 · " + message); })));
+            }
             if (!SessionControl.CanWrite(root)) await RepairAccessWithElevationAsync(root);
-            try { SessionControl.Disable(root); SessionControl.Enable(root); }
+            try
+            {
+                SetStage(LauncherStage.Preparing, "步骤 3/3 · 启用保护会话…");
+                SessionControl.Disable(root); SessionControl.Enable(root);
+            }
             catch (UnauthorizedAccessException)
             {
                 await RepairAccessWithElevationAsync(root);
@@ -297,26 +311,58 @@ internal sealed class LauncherForm : Form
 
     private void SetStage(LauncherStage value, string? detail = null)
     {
+        var previous = stage;
         stage = value;
         lastDetail = detail ?? "";
         ApplyStage();
+        NotifyStageTransition(previous, value);
+    }
+
+    private void NotifyStageTransition(LauncherStage previous, LauncherStage current)
+    {
+        if (previous == current || smokeMode || !tray.Visible || !UserPreferences.LoadTrayNotifications()) return;
+        var (title, message, icon) = current switch
+        {
+            LauncherStage.Ready => ("已就绪，等待游戏启动", "从 Steam 启动游戏后，后悔药会自动连接。", ToolTipIcon.Info),
+            LauncherStage.Running => ("实时读取正常", "保护运行中；符合触发条件时才会显示提醒。", ToolTipIcon.Info),
+            LauncherStage.RuntimeIssue => ("实时读取需检查", "游戏已运行，但尚未确认实时读取；提醒可能无法触发。", ToolTipIcon.Warning),
+            LauncherStage.GameEnded => ("本次游戏已结束", "本次保护已结束；再次进入游戏前请重新启动。", ToolTipIcon.Info),
+            LauncherStage.Failed => ("启动未完成", "请检查游戏目录或打开诊断，修复后重试。", ToolTipIcon.Warning),
+            _ => (null, null, ToolTipIcon.None)
+        };
+        if (title == null) return;
+        try { tray.ShowBalloonTip(5000, title, message!, icon); }
+        catch (Exception ex) { Installation.Log(ex.ToString()); }
     }
 
     private void ApplyStage()
     {
         var view = StagePresentation.For(stage);
         actionButton.Text = view.Button;
+        actionButton.AccessibleName = view.Button;
         actionButton.Enabled = view.Enabled && !busy;
-        actionButton.Primary = view.Primary;
+        actionButton.Variant = view.Variant;
+        secondaryButton.Text = view.SecondaryButton;
+        secondaryButton.Visible = view.SecondaryButton.Length > 0;
+        secondaryButton.Variant = stage == LauncherStage.RuntimeIssue
+            ? ButtonVariant.Danger : ButtonVariant.Secondary;
         actionGuidance.Text = view.Guidance;
         gameCard.SetStatus(view, lastDetail.Length == 0 ? null : Shorten(lastDetail, 90));
         gameCard.DirectoryEditable = !armedHere && !busy;
         progress.Visible = stage == LauncherStage.Preparing;
-        stopLink.Visible = armedHere && stage is LauncherStage.Connecting or LauncherStage.RuntimeIssue;
         trayStatus.Text = "黑神话：悟空 · " + view.Heading;
         trayStop.Enabled = armedHere && !busy;
         tray.Text = "后悔药 · " + view.Heading;
         tips.SetToolTip(gameCard, lastDetail);
+    }
+
+    private void SecondaryAction()
+    {
+        switch (stage)
+        {
+            case LauncherStage.RuntimeIssue: StopProtection(); break;
+            case LauncherStage.Failed: OpenConfiguration(true); break;
+        }
     }
 
     private static string Shorten(string value, int max) => value.Length > max ? value[..max] + "…" : value;
@@ -324,6 +370,25 @@ internal sealed class LauncherForm : Form
     private void RestoreWindow()
     {
         Show(); WindowState = FormWindowState.Normal; Activate();
+    }
+
+    private void RebuildTrayHistory(ToolStripMenuItem parent)
+    {
+        parent.DropDownItems.Clear();
+        try
+        {
+            foreach (var entry in RegretPill.Shared.HistoryStore.Load().Take(8))
+            {
+                var captured = entry;
+                var item = new ToolStripMenuItem(captured.SeenAt.ToString("MM-dd HH:mm") + "  "
+                    + Shorten(captured.Levels[0], 24));
+                item.Click += (_, _) => { RestoreWindow(); new HistoryDetailForm(captured).ShowDialog(this); };
+                parent.DropDownItems.Add(item);
+            }
+        }
+        catch (Exception ex) { Installation.Log(ex.ToString()); }
+        if (parent.DropDownItems.Count == 0)
+            parent.DropDownItems.Add(new ToolStripMenuItem("暂时没有提醒记录") { Enabled = false });
     }
 
     private void OpenConfiguration(bool diagnostics)
@@ -353,6 +418,17 @@ internal sealed class LauncherForm : Form
             return;
         }
         if (busy) { closeAfterPreparation = true; return; }
+        if (armedHere && !smokeMode && SessionControl.IsGameRunning)
+        {
+            using var confirm = new ConfirmForm("退出后悔药？",
+                "游戏仍在运行。退出后本次提醒立即停用，游戏退出时会自动清理本次启用的组件；下次游玩前需重新启动保护。",
+                "退出后悔药");
+            if (confirm.ShowDialog(this) != DialogResult.OK)
+            {
+                exitRequested = false;
+                return;
+            }
+        }
         Close();
     }
 
@@ -390,12 +466,12 @@ internal sealed class LauncherForm : Form
 
     internal void PreviewStage(LauncherStage value) => SetStage(value);
 
-    private static async Task PrepareWithElevationAsync(string root)
+    private static async Task PrepareWithElevationAsync(string root, Action<string> progress)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var sid = identity.User?.Value ?? throw new InvalidOperationException("无法识别当前 Windows 用户。");
         if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-        { await Installation.InstallAsync(root, _ => { }, sid); return; }
+        { await Installation.InstallAsync(root, progress, sid); return; }
         await RunElevatedAsync("--install", "--game-root", root, "--sid", sid);
     }
 

@@ -4,9 +4,9 @@ internal sealed class CloseToTrayForm : Form
 {
     private readonly Label heading = UiStyle.Label("收起到托盘？", 18, true);
     private readonly Label explanation = UiStyle.Label(
-        "关闭窗口后，后悔药会收起到托盘。已启动的保护会继续运行；如需退出，请使用托盘菜单。", 10);
-    private readonly CheckBox doNotRemind = new() { Text = "不再提醒", ForeColor = UiStyle.Text,
-        BackColor = UiStyle.Canvas, AutoSize = false };
+        "关闭窗口后，后悔药会收起到屏幕右下角托盘，已启动的保护会继续运行。双击托盘图标可随时打开窗口；如需彻底退出，请使用托盘菜单的「退出后悔药」。", 10);
+    private readonly CheckBox doNotRemind = new() { Text = "不再提醒（可随时在「游戏配置 → 提醒设置」中恢复）",
+        ForeColor = UiStyle.Text, BackColor = UiStyle.Canvas, AutoSize = false };
     private readonly Label feedback = UiStyle.Label("", 9, false, UiStyle.Error);
     private readonly RoundedButton hide = UiStyle.Button("收起到托盘", true), cancel = UiStyle.Button("取消");
 

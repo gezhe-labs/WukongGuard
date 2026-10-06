@@ -32,6 +32,9 @@ internal sealed class GameCard : Panel
         configure.Click += (_, e) => ConfigureRequested?.Invoke(this, e);
         browse.Click += (_, e) => BrowseRequested?.Invoke(this, e);
         path.Cursor = Cursors.Hand;
+        path.AccessibleName = "游戏目录路径，点击复制完整路径";
+        path.AccessibleRole = AccessibleRole.PushButton;
+        browse.AccessibleName = "选择游戏目录";
         path.Click += (_, _) =>
         {
             if (FullPath.Length == 0) return;
