@@ -1,0 +1,14 @@
+{
+  "gameId": "phantom-blade-zero",
+  "displayName": "影之刃零",
+  "steamAppId": "4115450",
+  "backend": "ue4ss-candidate",
+  "adapterVersion": "0.1.0-probe",
+  "rulePackVersion": "0.1.0-empty",
+  "protocolVersion": 1,
+  "status": "awaiting-runtime-validation",
+  "supportedBuilds": [],
+  "executableRelativePath": null,
+  "loaderVersion": null,
+  "validatedRules": 0
+}

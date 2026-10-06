@@ -1,4 +1,5 @@
 using System.Threading;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
@@ -102,6 +103,8 @@ internal static class Program
         using var openSettings = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSettingsEvent);
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEvent);
         ApplicationConfiguration.Initialize();
+        try { ProfileStore.MigrateWukong(); }
+        catch (Exception ex) { Installation.Log("Legacy profile migration failed; original data preserved: " + ex); }
         Application.Run(new LauncherForm(openPanel, openSettings, quit));
         return 0;
     }

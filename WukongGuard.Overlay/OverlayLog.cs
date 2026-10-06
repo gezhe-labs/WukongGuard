@@ -1,3 +1,5 @@
+using RegretPill.Shared;
+
 namespace WukongGuard.Overlay;
 
 internal static class OverlayLog
@@ -8,8 +10,7 @@ internal static class OverlayLog
     {
         try
         {
-            string folder = SmokeDirectory ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard");
+            string folder = SmokeDirectory ?? new GamePaths(SettingsStore.GameId, SettingsStore.ProfileRoot).Diagnostics;
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, "overlay.log");
             if (File.Exists(path) && new FileInfo(path).Length > 1024 * 1024)

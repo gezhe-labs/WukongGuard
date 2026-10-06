@@ -16,15 +16,8 @@ if (Test-Path -LiteralPath $overlayDll) {
         $handle.Dispose()
     } catch { throw 'WukongGuard Overlay is running. Exit it from the system tray before building.' }
 }
-$localDotnet = Join-Path $repo 'WukongStateProbe\.tools\dotnet\dotnet.exe'
-if (Test-Path -LiteralPath $localDotnet) {
-    $dotnet = $localDotnet
-    $env:DOTNET_ROOT = Split-Path $localDotnet
-    $env:DOTNET_CLI_HOME = Join-Path $repo 'WukongStateProbe\.tools\home'
-    $env:NUGET_PACKAGES = Join-Path $repo 'WukongStateProbe\.tools\nuget'
-} else {
-    $dotnet = 'dotnet'
-}
+. (Join-Path $repo 'tools\dev-env.ps1')
+$dotnet = Get-RegretPillDotnet $repo
 $env:NuGetAudit = 'false'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 

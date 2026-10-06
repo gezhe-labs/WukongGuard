@@ -4,6 +4,7 @@ using System.IO;
 using CSharpModBase;
 using CSharpModBase.Input;
 using WukongGuard.Core;
+using RegretPill.Shared;
 
 namespace WukongGuard
 {
@@ -13,7 +14,8 @@ namespace WukongGuard
         private static int previewIndex;
 
         public string Name => "WukongGuard";
-        public string Version => "0.5.0-rc1";
+        public string Version => ProductInfo.Version;
+        internal static SessionLease LauncherLease { get; private set; }
 
         public void Init()
         {
@@ -42,11 +44,11 @@ namespace WukongGuard
         {
             try
             {
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "WukongGuard", "active-session.txt");
-                TimeSpan age = DateTime.UtcNow - File.GetLastWriteTimeUtc(path);
-                return File.ReadAllText(path).Trim() == "armed"
-                    && age >= TimeSpan.Zero && age < TimeSpan.FromSeconds(30);
+                var current = SessionLease.ReadFresh(new GamePaths(GameCatalog.WukongId).Session,
+                    GameCatalog.WukongId, DateTime.UtcNow);
+                if (current == null || LauncherLease != null && LauncherLease.SessionId != current.SessionId) return false;
+                LauncherLease = current;
+                return true;
             }
             catch { return false; }
         }
@@ -54,6 +56,7 @@ namespace WukongGuard
         public void DeInit()
         {
             GuardMonitor.Stop();
+            LauncherLease = null;
             previewRules = null;
             TraceLog.Write("[WukongGuard] unloaded");
         }

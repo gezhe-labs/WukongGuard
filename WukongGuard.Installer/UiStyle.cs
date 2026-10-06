@@ -13,6 +13,7 @@ internal static class UiStyle
     internal static readonly Color Raised = Color.FromArgb(41, 47, 57);
     internal static readonly Color Text = Color.FromArgb(241, 243, 247);
     internal static readonly Color Muted = Color.FromArgb(174, 184, 199);
+    internal static readonly Color Dim = Color.FromArgb(138, 148, 163);
     internal static readonly Color Accent = Color.FromArgb(249, 194, 99);
     internal static readonly Color Border = Color.FromArgb(65, 74, 87);
     internal static readonly Color Success = Color.FromArgb(135, 214, 169);
@@ -73,13 +74,22 @@ internal static class UiStyle
     }
 }
 
+internal enum ButtonVariant { Primary, Secondary, Danger }
+
 internal sealed class RoundedButton : Button
 {
-    private bool primary, hovered, pressed;
+    private bool hovered, pressed;
+    private ButtonVariant variant = ButtonVariant.Secondary;
+    internal ButtonVariant Variant
+    {
+        get => variant;
+        set { variant = value; Invalidate(); }
+    }
+
     internal bool Primary
     {
-        get => primary;
-        set { primary = value; Invalidate(); }
+        get => variant == ButtonVariant.Primary;
+        set { Variant = value ? ButtonVariant.Primary : ButtonVariant.Secondary; }
     }
 
     internal RoundedButton()
@@ -141,7 +151,11 @@ internal sealed class RoundedButton : Button
     {
         PaintParentBackground(e);
         if (Width < 2 || Height < 2) return;
-        var fill = !Enabled ? UiStyle.Raised : primary ? UiStyle.Accent : UiStyle.Raised;
+        Color fill;
+        if (!Enabled) fill = UiStyle.Raised;
+        else if (variant == ButtonVariant.Primary) fill = UiStyle.Accent;
+        else if (variant == ButtonVariant.Danger) fill = Color.FromArgb(38, 244, 160, 151);
+        else fill = UiStyle.Raised;
         if (Enabled && (hovered || pressed))
         {
             int change = pressed ? -16 : 12;
@@ -155,12 +169,19 @@ internal sealed class RoundedButton : Button
         using var path = UiStyle.Path(new RectangleF(inset, inset, Width - stroke, Height - stroke),
             Math.Max(.5f, 10f * scale - inset));
         using var brush = new SolidBrush(fill);
-        using var pen = new Pen(Focused && ShowFocusCues ? UiStyle.Accent : primary && Enabled ? fill : UiStyle.Border,
-            stroke);
+        var borderColor = !Enabled ? UiStyle.Border
+            : Focused && ShowFocusCues ? UiStyle.Accent
+            : variant == ButtonVariant.Primary ? fill
+            : variant == ButtonVariant.Danger ? Color.FromArgb(120, 244, 160, 151)
+            : UiStyle.Border;
+        using var pen = new Pen(borderColor, stroke);
         e.Graphics.FillPath(brush, path);
         e.Graphics.DrawPath(pen, path);
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle,
-            !Enabled ? UiStyle.Muted : primary ? UiStyle.Canvas : UiStyle.Text,
+        var textColor = !Enabled ? UiStyle.Muted
+            : variant == ButtonVariant.Primary ? UiStyle.Canvas
+            : variant == ButtonVariant.Danger ? UiStyle.Error
+            : UiStyle.Text;
+        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, textColor,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }

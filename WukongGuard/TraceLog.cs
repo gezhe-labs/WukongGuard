@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using RegretPill.Shared;
 
 namespace WukongGuard
 {
@@ -15,7 +16,7 @@ namespace WukongGuard
             {
                 lock (Gate)
                 {
-                    string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard");
+                    string directory = new GamePaths(GameCatalog.WukongId).Diagnostics;
                     Directory.CreateDirectory(directory);
                     string path = Path.Combine(directory, "guard.log");
                     if (File.Exists(path) && new FileInfo(path).Length >= MaxLogBytes)

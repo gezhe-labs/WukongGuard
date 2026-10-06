@@ -1,13 +1,15 @@
 using System.Text.Json.Nodes;
+using RegretPill.Shared;
 
 namespace WukongGuard.Overlay;
 
 internal static class SettingsStore
 {
     internal static string? SmokeDirectory { get; set; }
-    private static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "WukongGuard"), "settings.json");
+    internal static string? ProfileRoot { get; set; }
+    internal static string GameId { get; set; } = GameCatalog.WukongId;
+    private static string SettingsPath => SmokeDirectory == null
+        ? new GamePaths(GameId, ProfileRoot).Settings : Path.Combine(SmokeDirectory, "settings.json");
 
     internal static bool LoadHiddenAreaHints() => ReadBool("HiddenAreaHints", false);
     internal static bool LoadGamepadMenuHold() => ReadBool("GamepadMenuHold", true);
@@ -46,23 +48,11 @@ internal static class SettingsStore
 
     private static void Save(string key, bool value)
     {
-        var settings = ReadSettings();
-        settings[key] = value;
-        SaveSettings(settings);
+        ProfileStore.Update(SettingsPath, key, JsonValue.Create(value));
     }
 
     private static void Save(string key, string value)
     {
-        var settings = ReadSettings();
-        settings[key] = value;
-        SaveSettings(settings);
-    }
-
-    private static void SaveSettings(JsonObject settings)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        string temporary = SettingsPath + ".tmp";
-        File.WriteAllText(temporary, settings.ToJsonString());
-        File.Move(temporary, SettingsPath, true);
+        ProfileStore.Update(SettingsPath, key, JsonValue.Create(value));
     }
 }

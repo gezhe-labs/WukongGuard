@@ -40,9 +40,11 @@ if ($PurgeSettings) {
         if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
     }
     foreach ($name in @('settings.json', 'history.jsonl', 'runtime-status.txt')) {
-        $localFile = Join-Path $env:LOCALAPPDATA ('WukongGuard\' + $name)
-        if (Test-Path -LiteralPath $localFile -PathType Leaf) {
-            Remove-Item -LiteralPath $localFile
+        foreach ($profile in @('RegretPill\games\black-myth-wukong', 'WukongGuard')) {
+            $localFile = Join-Path $env:LOCALAPPDATA (Join-Path $profile $name)
+            if (Test-Path -LiteralPath $localFile -PathType Leaf) {
+                Remove-Item -LiteralPath $localFile
+            }
         }
     }
 }

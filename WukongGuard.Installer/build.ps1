@@ -4,16 +4,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $repo 'tools\dev-env.ps1')
+$productVersion = Get-RegretPillVersion $repo
 if (-not $PackageZip) {
     $latest = Get-ChildItem -LiteralPath (Join-Path $repo 'WukongGuard\dist') `
-        -Filter 'WukongGuard-0.5.0-rc5-*.zip' -File |
+        -Filter ("WukongGuard-" + $productVersion + "-*.zip") -File |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $latest) { throw 'Build WukongGuard/release/build-package.ps1 first.' }
     $PackageZip = $latest.FullName
 }
 $PackageZip = (Resolve-Path -LiteralPath $PackageZip).Path
-$dotnet = Join-Path $repo 'WukongStateProbe\.tools\dotnet\dotnet.exe'
-if (-not (Test-Path -LiteralPath $dotnet)) { $dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
+$dotnet = Get-RegretPillDotnet $repo
 $env:DOTNET_ROOT = Split-Path $dotnet
 $env:DOTNET_CLI_HOME = Join-Path $repo 'WukongStateProbe\.tools\home'
 $env:NUGET_PACKAGES = Join-Path $repo 'WukongStateProbe\.tools\nuget'
@@ -30,7 +31,7 @@ New-Item -ItemType Directory -Path $stage, $dist -Force | Out-Null
     "-p:PayloadZip=$PackageZip" --ignore-failed-sources -o $stage --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Installer publish failed.' }
 
-$exe = Join-Path $dist '后悔药-0.5.0-rc5.exe'
+$exe = Join-Path $dist ('后悔药-' + $productVersion + '.exe')
 Copy-Item -LiteralPath (Join-Path $stage 'WukongGuard.Installer.exe') -Destination $exe -Force
 Write-Output "Installer: $exe"
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash

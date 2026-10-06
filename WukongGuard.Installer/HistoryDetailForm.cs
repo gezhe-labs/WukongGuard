@@ -36,6 +36,7 @@ internal sealed class HistoryDetailForm : Form
             if (level == 3) next.Text = "已全部展开";
         };
         close.Click += (_, _) => Close();
+        AcceptButton = next;
         CancelButton = close;
         Controls.AddRange(new Control[] { heading, text, levelText, next, close });
     }

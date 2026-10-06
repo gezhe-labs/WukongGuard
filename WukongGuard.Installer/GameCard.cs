@@ -1,10 +1,12 @@
 using System.Drawing.Drawing2D;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
 internal sealed class GameCard : Panel
 {
     private Image? artwork;
+    private readonly GameDefinition definition;
     private readonly Label gameName = UiStyle.Label("黑神话：悟空", 24, true);
     private readonly Label platform = UiStyle.Label("WINDOWS  /  STEAM", 9, true, UiStyle.Muted);
     private readonly Label subtitle = UiStyle.Label("把遗憾留在游戏之外", 11, false, UiStyle.Muted);
@@ -23,15 +25,20 @@ internal sealed class GameCard : Panel
     internal bool Compact { get; set; }
     internal string StatusText => status.Text;
 
-    internal GameCard()
+    internal GameCard(GameDefinition? definition = null)
     {
+        this.definition = definition ?? GameCatalog.Wukong;
+        gameName.Text = this.definition.Name;
         BackColor = UiStyle.Canvas;
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw, true);
-        configure.AccessibleName = "黑神话悟空游戏配置";
+        configure.AccessibleName = this.definition.Name + "游戏配置";
         configure.Click += (_, e) => ConfigureRequested?.Invoke(this, e);
         browse.Click += (_, e) => BrowseRequested?.Invoke(this, e);
         path.Cursor = Cursors.Hand;
+        path.AccessibleName = "游戏目录路径，点击复制完整路径";
+        path.AccessibleRole = AccessibleRole.PushButton;
+        browse.AccessibleName = "选择游戏目录";
         path.Click += (_, _) =>
         {
             if (FullPath.Length == 0) return;
@@ -46,9 +53,9 @@ internal sealed class GameCard : Panel
     {
         FullPath = value ?? "";
         RefreshPathText();
-        tips.SetToolTip(path, FullPath.Length == 0 ? "选择包含游戏的 BlackMythWukong 文件夹" : FullPath + "\n点击复制完整路径");
+        tips.SetToolTip(path, FullPath.Length == 0 ? "选择包含游戏的 " + definition.DirectoryName + " 文件夹" : FullPath + "\n点击复制完整路径");
         artwork?.Dispose();
-        artwork = GameArtwork.Load(value);
+        artwork = GameArtwork.Load(value, definition);
         Invalidate();
     }
 
@@ -81,7 +88,7 @@ internal sealed class GameCard : Panel
 
     private void RefreshPathText()
     {
-        if (FullPath.Length == 0) { path.Text = "尚未识别，请选择 BlackMythWukong 文件夹"; return; }
+        if (FullPath.Length == 0) { path.Text = "尚未识别，请选择 " + definition.DirectoryName + " 文件夹"; return; }
         if (TextRenderer.MeasureText(FullPath, path.Font).Width <= path.Width) { path.Text = FullPath; return; }
         var parts = FullPath.TrimEnd(Path.DirectorySeparatorChar).Split(Path.DirectorySeparatorChar);
         path.Text = Path.GetPathRoot(FullPath) + "…\\" + string.Join("\\", parts.TakeLast(3));

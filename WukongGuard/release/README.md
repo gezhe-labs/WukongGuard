@@ -1,10 +1,10 @@
-# 后悔药 0.5.0-rc5 · 开发者 ZIP
+# 后悔药 0.6.0-dev2 · 开发者 ZIP
 
-面向玩家请交付单文件 `后悔药-0.5.0-rc5.exe`。它会在用户点击“启动保护”后准备依赖并待命；用户随后自行从 Steam 启动《黑神话：悟空》。ZIP 中的脚本保留给开发者排查和离线安装。
+本 ZIP 与 `后悔药-0.6.0-dev2.exe` 是多游戏底座开发版，需成套使用，不能混用旧版 Mod 或覆盖层。它会在用户点击“启动保护”后准备依赖并待命；用户随后自行从 Steam 启动《黑神话：悟空》。影之刃零目前只显示适配准备状态，未通过实机验证。ZIP 中的脚本保留给开发者排查和离线安装。
 
 ## 开发者脚本
 
-游戏退出后，解压 ZIP 并运行 `./release/install.ps1`。需要 B1CSharpLoader v0.0.8。安装后运行 `./release/start-session.ps1`，再从 Steam 启动游戏；游戏退出后脚本自动停用。卸载使用 `./release/uninstall.ps1`。配置和诊断日志在 `%LOCALAPPDATA%\WukongGuard`。
+游戏退出后，解压 ZIP 并运行 `./release/install.ps1`。需要 B1CSharpLoader v0.0.8。安装后运行 `./release/start-session.ps1`，再从 Steam 启动游戏；游戏退出后脚本自动停用。卸载使用 `./release/uninstall.ps1`。悟空配置和诊断日志在 `%LOCALAPPDATA%\RegretPill\games\black-myth-wukong`；启动器首次启动会迁移旧目录，保留原文件。
 
 ## 提醒行为和限制
 

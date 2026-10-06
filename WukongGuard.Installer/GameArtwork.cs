@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
@@ -6,8 +7,9 @@ internal static class GameArtwork
 {
     // Artwork belongs to Game Science. Use the player's existing Steam artwork;
     // the public executable and source repository do not redistribute it.
-    internal static Image? Load(string? gameRoot)
+    internal static Image? Load(string? gameRoot, GameDefinition? definition = null)
     {
+        definition ??= GameCatalog.Wukong;
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -23,8 +25,9 @@ internal static class GameArtwork
             foreach (var root in roots)
             {
                 var cache = Path.Combine(root, "appcache", "librarycache");
-                foreach (var name in new[] { @"2358720\library_hero.jpg", "2358720_library_hero.jpg",
-                    @"2358720\library_header_schinese.jpg", "2358720_library_header.jpg" })
+                var appId = definition.SteamAppId;
+                foreach (var name in new[] { appId + @"\library_hero.jpg", appId + "_library_hero.jpg",
+                    appId + @"\library_header_schinese.jpg", appId + "_library_header.jpg" })
                 {
                     var file = Path.Combine(cache, name);
                     if (!File.Exists(file)) continue;

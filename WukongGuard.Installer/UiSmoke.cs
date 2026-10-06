@@ -31,13 +31,26 @@ internal static class UiSmoke
             {
                 Assert(!form.IsArmed && !SessionControl.IsActive(root) && !File.Exists(SessionControl.SessionFile),
                     "Opening EXE does not arm protection");
+                UserPreferences.SaveTrayNotifications(false);
+                Assert(!UserPreferences.LoadTrayNotifications()
+                    && RegretPill.Shared.ProfileStore.Read(Path.Combine(UserPreferences.SmokeDirectory, "settings.json"))["TrayNotifications"]?.GetValue<bool>() == false
+                    && !RegretPill.Shared.ProfileStore.Read(Path.Combine(UserPreferences.SmokeDirectory, "app-settings.json")).ContainsKey("TrayNotifications"),
+                    "UI tray notification preference is game scoped");
+                UserPreferences.SaveTrayNotifications(true);
                 Assert(form.FooterRightAligned, "Button and guidance align with the game card right edge");
                 VerifyButtons(form, "homepage");
                 Capture(form, "home-idle.png");
                 foreach (var stage in new[] { LauncherStage.Preparing, LauncherStage.Ready, LauncherStage.Connecting,
                     LauncherStage.Running, LauncherStage.RuntimeIssue, LauncherStage.Failed, LauncherStage.GameEnded })
                 {
-                    form.PreviewStage(stage); Capture(form, "home-" + stage.ToString().ToLowerInvariant() + ".png");
+                    form.PreviewStage(stage);
+                    VerifyButtons(form, "homepage " + stage);
+                    if (stage == LauncherStage.Running)
+                        Assert(form.PrimaryButton.Variant == ButtonVariant.Danger, "Running uses the stop action style");
+                    if (stage is LauncherStage.Connecting or LauncherStage.RuntimeIssue)
+                        Assert(form.SecondaryButton.Visible && form.SecondaryButton.Text == "停止保护",
+                            "Connecting and runtime issue retain an explicit stop action");
+                    Capture(form, "home-" + stage.ToString().ToLowerInvariant() + ".png");
                 }
                 form.PreviewStage(LauncherStage.Idle);
                 form.ClientSize = new Size(800, 650);
@@ -79,6 +92,17 @@ internal static class UiSmoke
                     }
                     config.ClientSize = new Size(740, 610);
                     config.PreviewPage(0); Capture(config, "config-compact.png");
+                    config.PreviewPage(1);
+                    var clearButton = config.Controls.Cast<Control>().SelectMany(page => page.Controls.Cast<Control>())
+                        .OfType<RoundedButton>().Single(button => button.Text == "清空记录");
+                    clearButton.PerformClick();
+                    Assert(RegretPill.Shared.HistoryStore.Load().Count == 1
+                        && clearButton.Variant == ButtonVariant.Danger, "First clear click requests confirmation and preserves history");
+                    await Task.Delay(3200);
+                    Assert(clearButton.Text == "清空记录" && RegretPill.Shared.HistoryStore.Load().Count == 1,
+                        "Clear confirmation expires without deleting history");
+                    clearButton.PerformClick(); clearButton.PerformClick();
+                    Assert(RegretPill.Shared.HistoryStore.Load().Count == 0, "Confirmed clear removes only the fixture game history");
                     config.Close();
                 }
                 form.PrimaryButton.PerformClick();

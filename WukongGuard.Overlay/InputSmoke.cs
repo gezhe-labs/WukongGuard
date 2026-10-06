@@ -32,6 +32,14 @@ internal static class InputSmoke
                 Assert(foreground != IntPtr.Zero && foreground != alert.Handle,
                     "Starting the hidden overlay does not take foreground");
                 if (foreground != previous) report.Add("NOTE: Another foreground change occurred during startup");
+                var queueLevels = new[] { "队列测试：非真实提醒。", "一级测试", "二级测试", "三级测试" };
+                alert.ShowAlert("overlay_demo_fade_first", queueLevels, "preview");
+                alert.ShowAlert("overlay_demo_fade_second", queueLevels, "preview");
+                Assert(alert.PendingAlertCount == 1, "Back-to-back reminders queue during the first fade-in tick");
+                alert.ClearSession();
+                await Task.Delay(200);
+                Assert(alert.PendingAlertCount == 0 && !alert.Visible,
+                    "Clearing a session cancels its queue and fade animation");
                 alert.ShowAlert("overlay_demo_input", new[] { "输入兼容测试：不是真实遗漏提醒。", "一级测试", "二级测试", "三级测试" });
                 Assert(WindowFocus.GetForegroundWindow() == foreground,
                     "Showing the notification preserves foreground");

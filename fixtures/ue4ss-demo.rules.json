@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "gameId": "phantom-blade-zero",
+  "version": "fixture-1",
+  "supportedBuilds": ["fixture-v1"],
+  "rules": [
+    {
+      "id": "fixture-before-risk",
+      "enabled": true,
+      "validation": "fixture",
+      "category": "missable",
+      "region": "fixture-risk-entrance",
+      "requiredCapabilities": ["region", "quest_completion"],
+      "suppressWhen": [{"key": "fixture.quest.completed", "equals": "true", "scope": "playthrough"}],
+      "spoilers": ["模拟提醒：这不是影之刃零的真实遗漏内容。", "模拟一级提示", "模拟二级提示", "模拟三级提示"]
+    }
+  ]
+}

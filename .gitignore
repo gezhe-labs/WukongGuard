@@ -19,3 +19,5 @@ WukongStateProbe/runtime-candidates.txt
 /WukongGuard/ui-smoke/
 /WukongGuard.Installer/dist/
 /WukongGuard.Installer/dist-stage/
+/.artifacts/
+/build/

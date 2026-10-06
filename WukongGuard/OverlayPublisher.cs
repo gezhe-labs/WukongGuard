@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using WukongGuard.Core;
+using RegretPill.Shared;
 
 namespace WukongGuard
 {
@@ -13,11 +14,12 @@ namespace WukongGuard
 
         internal static void Show(MissableRule rule, Action<bool> completed = null)
         {
-            string[] items = new string[6];
-            items[0] = "SHOW";
-            items[1] = Convert.ToBase64String(Encoding.UTF8.GetBytes(rule.Id));
+            string[] items = new string[7];
+            items[0] = "SHOW2";
+            items[1] = rule.Category ?? "missable";
+            items[2] = Convert.ToBase64String(Encoding.UTF8.GetBytes(rule.Id));
             for (int i = 0; i < 4; i++)
-                items[i + 2] = Convert.ToBase64String(Encoding.UTF8.GetBytes(rule.Spoilers[i]));
+                items[i + 3] = Convert.ToBase64String(Encoding.UTF8.GetBytes(rule.Spoilers[i]));
             string line = string.Join("|", items);
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -37,7 +39,9 @@ namespace WukongGuard
         {
             try
             {
-                using (var pipe = new NamedPipeClientStream(".", "WukongGuardOverlay", PipeDirection.InOut))
+                if (!Mod.IsLauncherRunning() || Mod.LauncherLease == null) return false;
+                line = OverlayWire.Wrap(Mod.LauncherLease, line);
+                using (var pipe = new NamedPipeClientStream(".", GamePaths.OverlayPipe(GameCatalog.WukongId, Mod.LauncherLease.SessionId), PipeDirection.InOut))
                 {
                     pipe.Connect(300);
                     // The game's Mono pipe stream does not implement ReadTimeout.
@@ -48,11 +52,14 @@ namespace WukongGuard
                         writer.Flush();
                     }
                     using (var reader = new StreamReader(pipe, Encoding.UTF8))
-                        if (reader.ReadLine() == "ACK")
+                    {
+                        var reply = reader.ReadLineAsync();
+                        if (reply.Wait(1500) && reply.Result == "ACK")
                         {
                             Interlocked.Exchange(ref missingLogged, 0);
                             return true;
                         }
+                    }
                     throw new IOException("overlay did not acknowledge display");
                 }
             }

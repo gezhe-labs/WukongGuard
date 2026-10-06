@@ -1,11 +1,14 @@
 using System.Diagnostics;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
 internal static class SessionControl
 {
-    private const string GameProcess = "b1-Win64-Shipping";
+    private static readonly string GameProcess = Path.GetFileNameWithoutExtension(GameCatalog.Wukong.ExecutableRelativePath);
     private static string? smokeSessionFile;
+    private static SessionLease? currentLease;
+    internal static SessionLease? CurrentLease => currentLease;
 
     internal static bool IsGameRunning
     {
@@ -18,11 +21,9 @@ internal static class SessionControl
     }
 
     internal static string ModDirectory(string gameRoot) => Path.Combine(gameRoot,
-        "b1", "Binaries", "Win64", "CSharpLoader", "Mods", "WukongGuard");
+        GameCatalog.Wukong.ModRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
-    internal static string SessionFile => smokeSessionFile ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "WukongGuard", "active-session.txt");
+    internal static string SessionFile => smokeSessionFile ?? new GamePaths(GameCatalog.WukongId).Session;
 
     internal static void SetSmokeSessionFile(string gameRoot) =>
         smokeSessionFile = Path.Combine(gameRoot, ".smoke-session.txt");
@@ -58,15 +59,16 @@ internal static class SessionControl
         try { File.Delete(statusFile); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        File.WriteAllText(SessionFile, "armed");
+        currentLease = SessionLease.Create(SessionFile, GameCatalog.WukongId);
         try { File.Copy(source, Path.Combine(directory, "WukongGuard.dll"), true); }
-        catch { File.Delete(SessionFile); throw; }
+        catch { currentLease.Revoke(SessionFile); throw; }
         Installation.Log("One game session armed.");
     }
 
     internal static void Heartbeat()
     {
-        if (File.Exists(SessionFile)) File.SetLastWriteTimeUtc(SessionFile, DateTime.UtcNow);
+        if (currentLease != null && !currentLease.Refresh(SessionFile))
+            throw new IOException("本次游戏会话已失效，请重新启动保护。");
     }
 
     internal static void Disable(string gameRoot)
@@ -78,7 +80,8 @@ internal static class SessionControl
     {
         // The in-game DLL can remain locked until the game exits. The lease is
         // revoked immediately; a later launch removes any stale DLL first.
-        File.Delete(SessionFile);
+        if (currentLease != null) currentLease.Revoke(SessionFile);
+        else File.Delete(SessionFile); // Explicit standalone --disable command.
         if (!IsGameRunning)
             File.Delete(Path.Combine(ModDirectory(gameRoot), "WukongGuard.dll"));
         Installation.Log("One game session disarmed.");

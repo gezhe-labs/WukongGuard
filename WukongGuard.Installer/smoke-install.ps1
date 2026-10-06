@@ -2,7 +2,9 @@ param([string]$Executable = '')
 
 $ErrorActionPreference = 'Stop'
 if (Get-Process -Name 'b1-Win64-Shipping' -ErrorAction SilentlyContinue) { throw 'Close the real game before the smoke test.' }
-if (-not $Executable) { $Executable = Join-Path $PSScriptRoot 'dist\后悔药-0.5.0-rc5.exe' }
+. (Join-Path $PSScriptRoot '..\tools\dev-env.ps1')
+$productVersion = Get-RegretPillVersion (Split-Path $PSScriptRoot)
+if (-not $Executable) { $Executable = Join-Path $PSScriptRoot ('dist\后悔药-' + $productVersion + '.exe') }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $stage = Join-Path $PSScriptRoot 'dist-stage'
 $fixture = Join-Path $stage ('smoke-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -35,7 +37,7 @@ foreach ($file in @('WukongGuard.mod-disabled','rules.json','Overlay\WukongGuard
         '.product-version.txt','.package-sha256.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $mod $file))) { throw "Missing $file" }
 }
-if ((Get-Content -LiteralPath (Join-Path $mod '.product-version.txt') -Raw).Trim() -ne '0.5.0-rc5') {
+if ((Get-Content -LiteralPath (Join-Path $mod '.product-version.txt') -Raw).Trim() -ne $productVersion) {
     throw 'Incorrect product version marker.'
 }
 if (Test-Path -LiteralPath (Join-Path $mod 'WukongGuard.dll')) { throw 'Mod was left active.' }

@@ -9,19 +9,13 @@ $GameRoot = Find-WukongGameRoot $GameRoot
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $GameDll) { $GameDll = Join-Path $repo 'WukongStateProbe\vendor-stage\game-dll' }
 $gameBin = Join-Path $GameRoot 'b1\Binaries\Win64'
-$localDotnet = Join-Path $repo 'WukongStateProbe\.tools\dotnet\dotnet.exe'
-if (Test-Path -LiteralPath $localDotnet) {
-    $dotnet = $localDotnet
-    $env:DOTNET_ROOT = Split-Path $localDotnet
-    $env:DOTNET_CLI_HOME = Join-Path $repo 'WukongStateProbe\.tools\home'
-    $env:NUGET_PACKAGES = Join-Path $repo 'WukongStateProbe\.tools\nuget'
-} else {
-    $dotnet = (Get-Command dotnet -ErrorAction Stop).Source
-}
+. (Join-Path $repo 'tools\dev-env.ps1')
+$dotnet = Get-RegretPillDotnet $repo
+$productVersion = Get-RegretPillVersion $repo
 $env:NuGetAudit = 'false'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$name = 'WukongGuard-0.5.0-rc5-' + $stamp
+$name = 'WukongGuard-' + $productVersion + '-' + $stamp
 $publish = Join-Path $repo ('WukongGuard\dist-stage\' + $name + '\Overlay')
 $package = Join-Path $repo ('WukongGuard\dist\' + $name)
 $zip = $package + '.zip'
@@ -56,7 +50,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'WukongGuard\data\hidden-areas.json') `
     -Destination (Join-Path $package 'data\hidden-areas.json')
 New-Item -ItemType Directory -Path (Join-Path $package 'Overlay'), (Join-Path $package 'release') -Force | Out-Null
 foreach ($name in @('WukongGuard.Overlay.exe', 'WukongGuard.Overlay.dll',
-        'WukongGuard.Overlay.deps.json', 'WukongGuard.Overlay.runtimeconfig.json')) {
+        'WukongGuard.Overlay.deps.json', 'WukongGuard.Overlay.runtimeconfig.json', 'RegretPill.Core.dll')) {
     Copy-Item -LiteralPath (Join-Path $publish $name) -Destination (Join-Path (Join-Path $package 'Overlay') $name)
 }
 $sdkRoot = Split-Path $dotnet

@@ -2,11 +2,15 @@ using System.Text.Json;
 
 namespace RegretPill.Shared;
 
-internal static class HistoryStore
+public static class HistoryStore
 {
-    internal static string? SmokeDirectory { get; set; }
-    internal sealed class Entry
+    public static string? SmokeDirectory { get; set; }
+    public static string? ProfileRoot { get; set; }
+    public static string GameId { get; set; } = GameCatalog.WukongId;
+    public sealed class Entry
     {
+        public string GameId { get; set; } = GameCatalog.WukongId;
+        public string Category { get; set; } = "";
         public string Id { get; set; } = "";
         public DateTime SeenAt { get; set; }
         public string[] Levels { get; set; } = Array.Empty<string>();
@@ -14,12 +18,12 @@ internal static class HistoryStore
         public override string ToString() => $"{SeenAt:MM-dd HH:mm}  {Levels.FirstOrDefault() ?? Id}";
     }
 
-    private static string PathToHistory => Path.Combine(SmokeDirectory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard"), "history.jsonl");
+    private static string PathToHistory => SmokeDirectory == null
+        ? new GamePaths(GameId, ProfileRoot).History : Path.Combine(SmokeDirectory, "history.jsonl");
 
-    internal static void Add(string id, string[] levels)
+    public static void Add(string id, string[] levels, string category = "")
     {
-        var entry = new Entry { Id = id, SeenAt = DateTime.Now, Levels = (string[])levels.Clone() };
+        var entry = new Entry { GameId = GameId, Category = category, Id = id, SeenAt = DateTime.Now, Levels = (string[])levels.Clone() };
         Directory.CreateDirectory(Path.GetDirectoryName(PathToHistory)!);
         File.AppendAllText(PathToHistory, JsonSerializer.Serialize(entry) + Environment.NewLine);
         var file = new FileInfo(PathToHistory);
@@ -28,7 +32,7 @@ internal static class HistoryStore
                 .Select(entry => JsonSerializer.Serialize(entry)));
     }
 
-    internal static IReadOnlyList<Entry> Load()
+    public static IReadOnlyList<Entry> Load()
     {
         if (!File.Exists(PathToHistory)) return Array.Empty<Entry>();
         var entries = new List<Entry>();
@@ -37,12 +41,12 @@ internal static class HistoryStore
             try
             {
                 var entry = JsonSerializer.Deserialize<Entry>(line);
-                if (entry?.Levels is { Length: 4 }) entries.Add(entry);
+                if (entry?.Levels is { Length: 4 } && entry.GameId == GameId) entries.Add(entry);
             }
             catch (JsonException) { }
         }
         return entries;
     }
 
-    internal static void Clear() => File.Delete(PathToHistory);
+    public static void Clear() => File.Delete(PathToHistory);
 }

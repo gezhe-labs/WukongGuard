@@ -22,6 +22,15 @@ internal sealed class GameConfigurationForm : Form
     private readonly RoundedButton clear = UiStyle.Button("清空记录");
     private readonly RoundedButton test = UiStyle.Button("显示测试提醒", true);
     private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer clearConfirmTimer = new() { Interval = 3000 };
+    private bool clearConfirmArmed;
+
+    private void ResetClearButton()
+    {
+        clearConfirmArmed = false;
+        clear.Text = "清空记录";
+        clear.Variant = ButtonVariant.Secondary;
+    }
 
     internal GameConfigurationForm(Func<string> statusSummary, Func<bool> isArmed,
         Action showTest, Action clearOverlayHistory)
@@ -44,13 +53,16 @@ internal sealed class GameConfigurationForm : Form
         {
             int index = i;
             tabs[i].Click += (_, _) => ShowPage(index);
+            tabs[i].AccessibleRole = AccessibleRole.PageTab;
             Controls.Add(tabs[i]); Controls.Add(pages[i]);
             pages[i].AutoScroll = true;
         }
+        history.AccessibleName = "提醒记录列表";
         BuildSettings(); BuildHistory(); BuildDiagnostics(); ShowPage(0);
         updateTimer.Tick += (_, _) => RefreshDiagnostics();
         updateTimer.Start();
-        FormClosed += (_, _) => updateTimer.Dispose();
+        clearConfirmTimer.Tick += (_, _) => { clearConfirmTimer.Stop(); ResetClearButton(); };
+        FormClosed += (_, _) => { updateTimer.Dispose(); clearConfirmTimer.Dispose(); };
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -90,10 +102,19 @@ internal sealed class GameConfigurationForm : Form
         var gamepad = new CheckBox { Text = "Xbox 手柄长按 Menu 约 1 秒打开详情", Checked = UserPreferences.LoadGamepadMenuHold(),
             ForeColor = UiStyle.Text, BackColor = UiStyle.Surface, AutoSize = false };
         var inputHint = UiStyle.Label("普通提醒不获取焦点，10 秒后自动收起。\n主动查看更多后才进入详情；手柄 Menu 可能同时打开游戏菜单。", 9, false, UiStyle.Muted);
+        var trayNotify = new CheckBox { Text = "托盘事件通知（就绪、读取异常、游戏结束时气泡提醒）",
+            Checked = UserPreferences.LoadTrayNotifications(), ForeColor = UiStyle.Text,
+            BackColor = UiStyle.Surface, AutoSize = false };
+        var closeAsk = new CheckBox { Text = "关闭后悔药窗口时询问是否收起到托盘（所有游戏共用）",
+            Checked = !UserPreferences.LoadSkipCloseToTrayPrompt(), ForeColor = UiStyle.Text,
+            BackColor = UiStyle.Surface, AutoSize = false };
         hidden.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveHiddenAreaHints(hidden.Checked));
         hotkey.SelectedIndexChanged += (_, _) => Save(() => UserPreferences.SaveMoreHotkey(hotkey.SelectedIndex == 1 ? "CtrlAltShiftG" : "CtrlShiftG"));
         gamepad.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveGamepadMenuHold(gamepad.Checked));
-        page.Controls.AddRange(new Control[] { required, requiredHint, hidden, hiddenHint, keyTitle, hotkey, gamepad, inputHint, saved });
+        trayNotify.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveTrayNotifications(trayNotify.Checked));
+        closeAsk.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveSkipCloseToTrayPrompt(!closeAsk.Checked));
+        page.Controls.AddRange(new Control[] { required, requiredHint, hidden, hiddenHint, keyTitle, hotkey,
+            gamepad, inputHint, trayNotify, closeAsk, saved });
         page.Layout += (_, _) =>
         {
             int P(int n) => UiStyle.Pixels(this, n);
@@ -106,8 +127,10 @@ internal sealed class GameConfigurationForm : Form
             hotkey.SetBounds(P(24), P(237), Math.Min(P(340), width), P(32));
             gamepad.SetBounds(P(24), P(295), width, P(32));
             inputHint.SetBounds(P(24), P(339), width, P(52));
-            saved.SetBounds(P(24), P(408), width, P(31));
-            page.AutoScrollMinSize = new Size(0, P(441));
+            trayNotify.SetBounds(P(24), P(407), width, P(30));
+            closeAsk.SetBounds(P(24), P(443), width, P(30));
+            saved.SetBounds(P(24), P(489), width, P(31));
+            page.AutoScrollMinSize = new Size(0, P(522));
         };
     }
 
@@ -134,6 +157,12 @@ internal sealed class GameConfigurationForm : Form
             if (e.Item == null || e.SubItem == null) return;
             using var brush = new SolidBrush(e.Item.Selected ? UiStyle.Raised : UiStyle.Surface);
             e.Graphics.FillRectangle(brush, e.Bounds);
+            if (e.Item.Selected && e.ColumnIndex == 0)
+            {
+                // A gold edge makes the selection readable at a glance.
+                using var accent = new SolidBrush(UiStyle.Accent);
+                e.Graphics.FillRectangle(accent, e.Bounds.Left, e.Bounds.Top + 2, 3, e.Bounds.Height - 4);
+            }
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, history.Font, Rectangle.Inflate(e.Bounds, -6, 0),
                 UiStyle.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         };
@@ -142,6 +171,17 @@ internal sealed class GameConfigurationForm : Form
         refresh.Click += (_, _) => RefreshHistory();
         clear.Click += (_, _) =>
         {
+            if (!clearConfirmArmed)
+            {
+                clearConfirmArmed = true;
+                clear.Text = "确认清空？";
+                clear.Variant = ButtonVariant.Danger;
+                clearConfirmTimer.Stop();
+                clearConfirmTimer.Start();
+                return;
+            }
+            clearConfirmTimer.Stop();
+            ResetClearButton();
             try { HistoryStore.Clear(); RefreshHistory(); }
             catch (Exception ex) { ShowFeedback("清空失败：" + ex.Message, true); return; }
             try { clearOverlayHistory(); }
@@ -216,6 +256,7 @@ internal sealed class GameConfigurationForm : Form
 
     private void RefreshHistory()
     {
+        ResetClearButton();
         history.Items.Clear();
         try
         {
@@ -247,7 +288,7 @@ internal sealed class GameConfigurationForm : Form
     private void ShowFeedback(string message, bool error)
     { feedback.Text = message; feedback.ForeColor = error ? UiStyle.Error : UiStyle.Success; }
 
-    private static string LogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard");
+    private static string LogDirectory => new GamePaths(UserPreferences.GameId).Diagnostics;
 
     private void ExportDiagnostics()
     {
@@ -258,11 +299,14 @@ internal sealed class GameConfigurationForm : Form
         {
             using var destination = new FileStream(dialog.FileName, FileMode.Create, FileAccess.Write);
             using var archive = new ZipArchive(destination, ZipArchiveMode.Create);
-            foreach (var name in new[] { "guard.log", "overlay.log", "overlay.log.previous", "installer.log", "runtime-status.txt", "settings.json" })
+            foreach (var name in new[] { "guard.log", "overlay.log", "overlay.log.previous", "installer.log" })
             {
                 var file = Path.Combine(LogDirectory, name);
                 if (File.Exists(file)) archive.CreateEntryFromFile(file, name);
             }
+            var paths = new GamePaths(UserPreferences.GameId);
+            foreach (var file in new[] { paths.RuntimeStatus, paths.Settings })
+                if (File.Exists(file)) archive.CreateEntryFromFile(file, Path.GetFileName(file));
             var status = archive.CreateEntry("connection.txt");
             using var writer = new StreamWriter(status.Open());
             writer.WriteLine("后悔药 " + Installation.ProductVersion); writer.WriteLine(statusSummary());

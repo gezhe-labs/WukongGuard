@@ -13,6 +13,9 @@
     <Error Condition="'$(GameDll)' == '' or !Exists('$(GameDll)\b1.Native.dll')" Text="Set GameDll to the extracted game reference assemblies." />
   </Target>
   <ItemGroup>
+    <Compile Include="..\Shared\GameCatalog.cs" Link="Shared\GameCatalog.cs" />
+    <Compile Include="..\Shared\GamePaths.cs" Link="Shared\GamePaths.cs" />
+    <Compile Include="..\Shared\SessionLease.cs" Link="Shared\SessionLease.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="CSharpModBase"><HintPath>$(GameBin)\CSharpLoader\CSharpModBase.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BtlSvr.Main"><HintPath>$(GameDll)\BtlSvr.Main.dll</HintPath><Private>false</Private></Reference>

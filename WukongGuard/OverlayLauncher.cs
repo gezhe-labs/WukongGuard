@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using RegretPill.Shared;
 
 namespace WukongGuard
 {
@@ -17,7 +18,10 @@ namespace WukongGuard
                     TraceLog.Write("[WukongGuard] packaged overlay not found; start it separately for development");
                     return;
                 }
-                var start = new ProcessStartInfo(path, "--exit-with-game --managed-session")
+                if (Mod.LauncherLease == null) return;
+                var arguments = "--exit-with-game --managed-session --game-id " + GameCatalog.WukongId
+                    + " --session-id " + Mod.LauncherLease.SessionId + " --game-pid " + Process.GetCurrentProcess().Id;
+                var start = new ProcessStartInfo(path, arguments)
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,

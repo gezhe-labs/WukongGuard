@@ -1,17 +1,21 @@
 using System.Text.Json.Nodes;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
 internal static class UserPreferences
 {
     internal static string? SmokeDirectory { get; set; }
-    // Keep the original location and keys, so the rebrand retains existing choices.
-    private static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard"), "settings.json");
+    internal static string GameId { get; set; } = GameCatalog.WukongId;
+    private static string SettingsPath => SmokeDirectory == null
+        ? new GamePaths(GameId).Settings : Path.Combine(SmokeDirectory, "settings.json");
+    private static string AppSettingsPath => Path.Combine(SmokeDirectory ?? GamePaths.DefaultRoot, "app-settings.json");
 
     internal static bool LoadHiddenAreaHints() => ReadBool("HiddenAreaHints", false);
     internal static bool LoadGamepadMenuHold() => ReadBool("GamepadMenuHold", true);
-    internal static bool LoadSkipCloseToTrayPrompt() => ReadBool("SkipCloseToTrayPrompt", false);
+    internal static bool LoadTrayNotifications() => ReadBool("TrayNotifications", true);
+    internal static bool LoadSkipCloseToTrayPrompt()
+    { try { return ProfileStore.Read(AppSettingsPath)["SkipCloseToTrayPrompt"]?.GetValue<bool>() ?? false; } catch { return false; } }
     internal static string? LoadGameRoot()
     {
         try
@@ -32,7 +36,8 @@ internal static class UserPreferences
 
     internal static void SaveHiddenAreaHints(bool value) => Save("HiddenAreaHints", value);
     internal static void SaveGamepadMenuHold(bool value) => Save("GamepadMenuHold", value);
-    internal static void SaveSkipCloseToTrayPrompt(bool value) => Save("SkipCloseToTrayPrompt", value);
+    internal static void SaveTrayNotifications(bool value) => Save("TrayNotifications", value);
+    internal static void SaveSkipCloseToTrayPrompt(bool value) => ProfileStore.Update(AppSettingsPath, "SkipCloseToTrayPrompt", JsonValue.Create(value));
     internal static void SaveMoreHotkey(string value)
     {
         if (value is not ("CtrlShiftG" or "CtrlAltShiftG"))
@@ -52,15 +57,6 @@ internal static class UserPreferences
 
     private static void Save(string name, object value)
     {
-        var settings = Read();
-        settings["HiddenAreaHints"] ??= false;
-        settings["MoreHotkey"] ??= "CtrlShiftG";
-        settings["GamepadMenuHold"] ??= true;
-        if (value is bool flag) settings[name] = flag;
-        else settings[name] = (string)value;
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        var temporary = SettingsPath + ".tmp";
-        File.WriteAllText(temporary, settings.ToJsonString());
-        File.Move(temporary, SettingsPath, true);
+        ProfileStore.Update(SettingsPath, name, value is bool flag ? JsonValue.Create(flag) : JsonValue.Create((string)value));
     }
 }

@@ -1,9 +1,11 @@
-# 后悔药 0.5.0-rc1 · 《黑神话：悟空》模块
+# 后悔药 · 《黑神话：悟空》模块
+
+当前源码为 0.6.0-dev2，多游戏改动见 [开发说明](../docs/multi-game-development.md)。悟空原有 13 条规则与实机验证范围保持如下。
 
 本版按用户提供的《错过就无法完成的任务》和《防剧透的全隐藏地区指南》重新划分提醒：
 
 - 默认：7 个风险地点提醒，对应原文 7 类不可补救内容。
-- 可选：6 个可回访隐藏地区提示，默认关闭。打开后悔药 EXE 主窗口 → **设置 → 额外显示隐藏地区提示** 即可启用；约 3 秒内生效，设置保存在 `%LOCALAPPDATA%\WukongGuard\settings.json`。
+- 可选：6 个可回访隐藏地区提示，默认关闭。打开后悔药 EXE 主窗口 → **游戏配置 → 额外显示隐藏地区提示** 即可启用；约 3 秒内生效。开发版设置保存在 `%LOCALAPPDATA%\RegretPill\games\black-myth-wukong\settings.json`，首次启动器运行会迁移旧配置。
 - 弹窗使用四级渐进提示。初始提醒不抢游戏焦点，只显示明确的失效后果，10 秒后自动收起。提醒出现期间按 `Ctrl+Shift+G`，或用 Xbox 手柄长按 `Menu` 约 1 秒，才打开可操作的详情窗口；在详情里点击“更多提示”、按 Enter 或手柄 A 逐级揭示，按 Esc、手柄 B 或点击“关闭”返回游戏。详情没有自动关闭倒计时。
 
 EXE 主窗口 **设置 → 查看更多的键盘快捷键** 可在 `Ctrl+Shift+G` 与 `Ctrl+Alt+Shift+G` 间选择。如果首选键被其他程序注册，本次提醒自动尝试另一个，并在弹窗上显示实际按键；两个都不可用时，可从托盘“最近提醒”打开详情。主窗口还能关闭“手柄长按 Menu 查看详情”。手柄 Menu 可能先打开游戏菜单，详情关闭后需要在游戏中自行退出菜单。手柄输入尚待实机验证；Steam Input 或其他映射工具可能影响识别。
@@ -51,7 +53,7 @@ EXE 主窗口 **设置 → 查看更多的键盘快捷键** 可在 `Ctrl+Shift+G
 .\WukongGuard\tools\start-overlay.ps1
 ```
 
-面向玩家使用单文件 `后悔药-0.5.0-rc1.exe`：游戏未运行时打开，首次自动准备，显示待命后自行从 Steam 进入游戏。ZIP 与 `release` 脚本保留为开发者诊断用途。需要 B1CSharpLoader v0.0.8；EXE 自带 .NET 8 Desktop Runtime。无需手动报告土地庙或按快照键。托盘“状态”应显示失效提醒 7 条；默认隐藏地区关闭。日志在 `%LOCALAPPDATA%\WukongGuard\guard.log`，命中后应依次出现 `matched <rule-id>` 和 `delivered <rule-id>`。初始提醒 10 秒后自动收起；托盘“最近提醒”可重看；EXE“诊断 → 显示测试提醒”可安全体验按键，不表示附近有遗漏。
+已发布玩家版下载见仓库首页；源码可构建 `后悔药-0.6.0-dev2.exe` 开发版。游戏未运行时打开，点击“启动保护”，准备完成显示待命后自行从 Steam 进入游戏。ZIP 与 `release` 脚本保留为开发者诊断用途。需要 B1CSharpLoader v0.0.8；EXE 自带 .NET 8 Desktop Runtime。无需手动报告土地庙或按快照键。默认隐藏地区关闭。开发版日志在 `%LOCALAPPDATA%\RegretPill\games\black-myth-wukong\diagnostics\guard.log`，命中后应依次出现 `matched <rule-id>` 和 `delivered <rule-id>`。初始提醒 10 秒后自动收起；游戏配置中的提醒记录可重看；诊断页可发送测试提醒，不表示附近有遗漏。
 
 游戏未到对应地点时保持静默。第一章幽魂风险提示已做一次实机正向验收；其余规则以及新的隐藏地区移动门槛仍待逐点验证。看到编译通过或 `active rules=13` 只表示规则已加载。
 

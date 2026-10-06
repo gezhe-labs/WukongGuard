@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $log = if ($LogPath) { $LogPath }
-    else { Join-Path $env:LOCALAPPDATA 'WukongGuard\guard.log' }
+    else { Join-Path $env:LOCALAPPDATA 'RegretPill\games\black-myth-wukong\diagnostics\guard.log' }
 if (-not (Test-Path -LiteralPath $log)) { throw "Log not found: $log" }
 $target = (Resolve-Path -LiteralPath $OutputDirectory -ErrorAction Stop).Path
 $output = Join-Path $target ('WukongGuard-diagnostics-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.txt')
