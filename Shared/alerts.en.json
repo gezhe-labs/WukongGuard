@@ -1,0 +1,92 @@
+{
+  "ch1_wight_before_secret_entry": [
+    "The Wandering Wight disappears when you enter the Ancient Guanyin Temple.",
+    "Check an early boss fight before entering the secret area.",
+    "Look in the Forest of Wolves.",
+    "Defeat the Wandering Wight before ringing all three bells. If you beat it but left its spirit behind, retrieve it at a Keeper’s Shrine."
+  ],
+  "ch2_rat_prince_spirit_order": [
+    "Defeat the Second Prince first and the King will flee, costing you the Prince’s spirit.",
+    "Your reward depends on the order you defeat the two bosses in.",
+    "Take down the smaller boss first.",
+    "Defeat the King of Flowing Sands first, then the Second Prince of Flowing Sands to collect the Prince’s spirit."
+  ],
+  "ch3_bat_before_yellowbrow": [
+    "The Apramana Bat disappears after you defeat Yellowbrow.",
+    "Check the encounter on this shore before you move on.",
+    "Explore the coast when you first reach the North Shore of the Bitter Lake.",
+    "Fight the Apramana Bat on the North Shore of the Bitter Lake before defeating Yellowbrow."
+  ],
+  "ch4_talismans_before_final_boss": [
+    "Defeating the Hundred-Eyed Daoist Master locks you out of the four-talisman quest.",
+    "Check all four purple talismans before the final boss of this chapter.",
+    "This quest involves the Fourth Sister and the Crane Immortal.",
+    "Remove three talismans in the Webbed Hollow. Find the fourth near the golden light in the Temple of Yellow Flowers and finish the encounter."
+  ],
+  "ch4_scorpionlord_before_duskveil": [
+    "The Scorpionlord disappears when you enter the Duskveil’s arena.",
+    "Check for a boss on the outskirts of Purple Cloud Mountain before moving on.",
+    "The boss is the Scorpionlord.",
+    "Defeat the Scorpionlord on Purple Cloud Mountain before entering the Duskveil’s arena."
+  ],
+  "ch4_daoist_mi_before_duskveil": [
+    "Defeating the Duskveil ends Daoist Mi’s quest.",
+    "Check the courtyard for unfinished requests before moving on.",
+    "This quest unlocks a unique transformation.",
+    "Talk to Daoist Mi, collect the Violet Hail and finish his fight before challenging the Duskveil."
+  ],
+  "ch5_horse_before_keeper": [
+    "Defeating the Keeper of Flaming Mountains cuts off the Horse Guai quest.",
+    "Check earlier conversations and this chapter’s interaction before the fight.",
+    "This character’s quest starts in Chapter 1 and continues through Chapter 5.",
+    "Finish the Horse Guai’s dialogue in Chapters 1–4 and interact with the cart in Chapter 5 before fighting the Keeper of Flaming Mountains."
+  ],
+  "hidden_ch1_old_guanyin": [
+    "You can return to a secret area in Chapter 1.",
+    "Look for three bells on Black Wind Mountain.",
+    "Ringing them opens the Ancient Guanyin Temple.",
+    "Ring the bells near Outside the Forest, Snake Trail and Marsh of White Mist to enter the Ancient Guanyin Temple."
+  ],
+  "hidden_ch2_sahali": [
+    "You can return to a secret area in Chapter 2.",
+    "Start a side quest near Fright Cliff.",
+    "Find the Yellow-Robed Squire to reach the Kingdom of Sahali.",
+    "Give the Yellow-Robed Squire a Sobering Stone and a Jade Lotus. Get the Arhat Gold Piece, then return to fight him."
+  ],
+  "hidden_ch3_zodiac_village": [
+    "You can return to a secret area in Chapter 3.",
+    "Look for someone on the North Shore of the Bitter Lake.",
+    "Complete Chen Loong’s quest to enter Zodiac Village.",
+    "Fight Chen Loong on the North Shore of the Bitter Lake. Get the medicine from Xu Dog and bring it back to Chen Loong."
+  ],
+  "hidden_ch4_purple_cloud": [
+    "You can return to a secret area in Chapter 4.",
+    "You’ll need to fight the same Daoist twice.",
+    "Complete the Venom Daoist quest to reach Purple Cloud Mountain.",
+    "Defeat the Venom Daoist in the Webbed Hollow and again at the Temple of Yellow Flowers. Enter the mural that appears."
+  ],
+  "hidden_ch5_bishui_cave": [
+    "You can return to a secret area in Chapter 5.",
+    "Follow the Pale-Axe Stalwart’s quest involving the carts.",
+    "This opens the way to Bishui Cave.",
+    "Defeat the carts along the main route and keep talking to the Pale-Axe Stalwart. Look for the hidden path in the Field of Fire."
+  ],
+  "hidden_late_meishan": [
+    "You can return to a secret area late in the game.",
+    "You’ll need to complete secret objectives across several chapters.",
+    "Return to the Great Pagoda after the Melon Field quest and the other secret areas.",
+    "Collect the Fireproof Mantle, Wind Tamer and Weaver’s Needle. Finish the Melon Field quest and Bishui Cave, then return to the Great Pagoda to enter Mount Mei."
+  ],
+  "overlay_demo": [
+    "RegretPill display test. This is a sample alert.",
+    "The details window is open.",
+    "Use the keyboard or controller to reveal one hint at a time.",
+    "Test complete. Close this window to return to the game."
+  ],
+  "overlay_demo_runtime": [
+    "RegretPill display test. This is a sample alert.",
+    "This test uses a read-only connection to the game.",
+    "Check each rule against the relevant story event before enabling it.",
+    "Close this window to return to the game."
+  ]
+}

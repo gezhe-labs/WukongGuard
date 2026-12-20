@@ -11,7 +11,8 @@ internal static class HistoryStore
         public DateTime SeenAt { get; set; }
         public string[] Levels { get; set; } = Array.Empty<string>();
 
-        public override string ToString() => $"{SeenAt:MM-dd HH:mm}  {Levels.FirstOrDefault() ?? Id}";
+        internal string Display(int level) => AlertText.Level(Id, Levels, level);
+        public override string ToString() => $"{SeenAt:MM-dd HH:mm}  {Display(0)}";
     }
 
     private static string PathToHistory => Path.Combine(SmokeDirectory ?? Path.Combine(
@@ -37,7 +38,7 @@ internal static class HistoryStore
             try
             {
                 var entry = JsonSerializer.Deserialize<Entry>(line);
-                if (entry?.Levels is { Length: 4 }) entries.Add(entry);
+                if (entry?.Id != null && entry.Levels is { Length: 4 } && entry.Levels.All(s => s != null)) entries.Add(entry);
             }
             catch (JsonException) { }
         }

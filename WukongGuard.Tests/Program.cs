@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using RegretPill.Shared;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,6 +20,35 @@ internal static class Program
         Reject("{\"Rules\":[1,]}", "trailing comma");
 
         var candidates = ((List<object>)root["Rules"]).Cast<Dictionary<string, object>>().ToList();
+        Check(Preference == "system", "fresh profile follows Windows display language");
+        foreach (var locale in new[] { "zh-CN", "zh-HK", "zh-TW", "en-US", "fr-FR", "ja-JP" })
+        {
+            var culture = CultureInfo.GetCultureInfo(locale);
+            Check(Resolve("system", culture) == (locale.StartsWith("zh") ? "zh" : "en")
+                && Resolve("invalid", culture) == Resolve(null, culture)
+                && Resolve("en", culture) == "en" && Resolve("zh", culture) == "zh", "language selection " + locale);
+        }
+        foreach (var candidate in candidates)
+        {
+            var id = (string)candidate["Id"];
+            var original = ((List<object>)candidate["Spoilers"]).Cast<string>().ToArray();
+            foreach (var prefix in new[] { "", "preview_", "auto_experience_" })
+            {
+                Select("en");
+                var en = Enumerable.Range(0, 4).Select(i => AlertText.Level(prefix + id, original, i)).ToArray();
+                Check(en.Distinct().Count() == 4 && en.All(text => !string.IsNullOrWhiteSpace(text)
+                    && !text.Any(c => c >= '一' && c <= '鿿')), "English ×4 " + prefix + id);
+                Select("zh");
+                Check(Enumerable.Range(0, 4).All(i => AlertText.Level(prefix + id, original, i) == original[i]),
+                    "Chinese ×4 " + prefix + id);
+            }
+        }
+        Select("en");
+        Check(Runtime("实时读取正常；失效提醒7条；隐藏地区开启") == "Connected · 7 missable alerts · Secret areas on"
+            && Runtime("等待角色数据；正式规则13条").Contains("13")
+            && Runtime("运行时读取失败；提醒暂停").Contains("paused"), "runtime status and counts");
+        Check(AlertText.Level("custom", new[] { "custom text" }, 0) == "custom text", "retain unknown custom text");
+        Select("system");
         var catalog = (Dictionary<string, object>)StrictJson.Parse(File.ReadAllText(
             Path.Combine(repo, "WukongGuard", "data", "ch1-ch6-missables.json")));
         var experienceSettings = (Dictionary<string, object>)StrictJson.Parse(File.ReadAllText(

@@ -9,19 +9,40 @@ internal sealed class GameConfigurationForm : Form
     private readonly Func<string> statusSummary;
     private readonly Func<bool> isArmed;
     private readonly Action showTest, clearOverlayHistory;
-    private readonly Label title = UiStyle.Label("黑神话：悟空", 21, true);
-    private readonly Label subtitle = UiStyle.Label("此处的提醒、输入与记录仅适用于这款游戏。", 10, false, UiStyle.Muted);
-    private readonly RoundedButton[] tabs = { UiStyle.Button("提醒设置"), UiStyle.Button("提醒记录"), UiStyle.Button("诊断") };
+    private readonly Label title = UiStyle.Label("", 21, true);
+    private readonly Label subtitle = UiStyle.Label("", 10, false, UiStyle.Muted);
+    private readonly RoundedButton[] tabs = { UiStyle.Button(""), UiStyle.Button(""), UiStyle.Button("") };
     private readonly Panel[] pages = { new SurfacePanel(), new SurfacePanel(), new SurfacePanel() };
     private readonly ListView history = new() { View = View.Details, FullRowSelect = true, MultiSelect = false,
         HideSelection = false, BorderStyle = BorderStyle.None, BackColor = UiStyle.Surface, ForeColor = UiStyle.Text };
-    private readonly Label emptyHistory = UiStyle.Label("暂时没有提醒记录\n收到的游戏提醒会出现在这里。", 11, false, UiStyle.Muted);
+    private readonly Label emptyHistory = UiStyle.Label("", 11, false, UiStyle.Muted);
     private readonly Label diagnosticStatus = UiStyle.Label("", 11);
     private readonly Label feedback = UiStyle.Label("", 9, false, UiStyle.Muted);
-    private readonly Label saved = UiStyle.Label("设置自动保存，对本机后续提醒生效。", 9, false, UiStyle.Muted);
-    private readonly RoundedButton clear = UiStyle.Button("清空记录");
-    private readonly RoundedButton test = UiStyle.Button("显示测试提醒", true);
+    private readonly Label saved = UiStyle.Label("", 9, false, UiStyle.Muted);
+    private readonly RoundedButton clear = UiStyle.Button("");
+    private readonly RoundedButton test = UiStyle.Button("", true);
     private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 1000 };
+
+    private event Action? refreshPageText;
+
+    internal void ApplyLanguage()
+    {
+        Text = T("后悔药 · 黑神话：悟空配置", "RegretPill · Black Myth: Wukong settings");
+        title.Text = T("黑神话：悟空", "Black Myth: Wukong");
+        subtitle.Text = T("此处的提醒、输入与记录仅适用于这款游戏。", "These alerts, controls and history apply only to this game.");
+        tabs[0].Text = T("提醒设置", "Alerts");
+        tabs[1].Text = T("提醒记录", "History");
+        tabs[2].Text = T("诊断", "Diagnostics");
+        emptyHistory.Text = T("暂时没有提醒记录\n收到的游戏提醒会出现在这里。", "No alerts yet\nYour in-game alerts will appear here.");
+        saved.Text = T("设置自动保存，对本机后续提醒生效。", "Changes are saved automatically and apply to future alerts on this PC.");
+        clear.Text = T("清空记录", "Clear history");
+        test.Text = T("显示测试提醒", "Send test alert");
+        saved.ForeColor = UiStyle.Muted;
+        feedback.Text = "";
+        refreshPageText?.Invoke();
+        if (pages[1].Visible) RefreshHistory();
+        RefreshDiagnostics();
+    }
 
     internal GameConfigurationForm(Func<string> statusSummary, Func<bool> isArmed,
         Action showTest, Action clearOverlayHistory)
@@ -30,7 +51,6 @@ internal sealed class GameConfigurationForm : Form
         this.showTest = showTest; this.clearOverlayHistory = clearOverlayHistory;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        Text = "后悔药 · 黑神话：悟空配置";
         ClientSize = new Size((int)(820 * UiStyle.PreviewScale), (int)(650 * UiStyle.PreviewScale));
         MinimumSize = new Size((int)(740 * UiStyle.PreviewScale), (int)(610 * UiStyle.PreviewScale));
         StartPosition = FormStartPosition.CenterParent;
@@ -47,7 +67,7 @@ internal sealed class GameConfigurationForm : Form
             Controls.Add(tabs[i]); Controls.Add(pages[i]);
             pages[i].AutoScroll = true;
         }
-        BuildSettings(); BuildHistory(); BuildDiagnostics(); ShowPage(0);
+        BuildSettings(); BuildHistory(); BuildDiagnostics(); ApplyLanguage(); ShowPage(0);
         updateTimer.Tick += (_, _) => RefreshDiagnostics();
         updateTimer.Start();
         FormClosed += (_, _) => updateTimer.Dispose();
@@ -70,12 +90,12 @@ internal sealed class GameConfigurationForm : Form
     private void BuildSettings()
     {
         var page = pages[0];
-        var required = UiStyle.Label("不可补救内容提醒", 13, true);
-        var requiredHint = UiStyle.Label("保护启动后默认开启。在可能错过内容的节点给出提示，详情由你主动展开。", 10, false, UiStyle.Muted);
-        var hidden = new CheckBox { Text = "额外开启隐藏地区提示", Checked = UserPreferences.LoadHiddenAreaHints(),
+        var required = UiStyle.Label("", 13, true);
+        var requiredHint = UiStyle.Label("", 10, false, UiStyle.Muted);
+        var hidden = new CheckBox { Text = "", Checked = UserPreferences.LoadHiddenAreaHints(),
             ForeColor = UiStyle.Text, BackColor = UiStyle.Surface, AutoSize = false };
-        var hiddenHint = UiStyle.Label("开启后，也会提醒可回访的隐藏地区；默认关闭。", 9, false, UiStyle.Muted);
-        var keyTitle = UiStyle.Label("查看更多的键盘快捷键", 11, true);
+        var hiddenHint = UiStyle.Label("", 9, false, UiStyle.Muted);
+        var keyTitle = UiStyle.Label("", 11, true);
         var hotkey = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = UiStyle.Raised,
             ForeColor = UiStyle.Text, FlatStyle = FlatStyle.Flat, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 24 };
         hotkey.DrawItem += (_, e) =>
@@ -87,9 +107,19 @@ internal sealed class GameConfigurationForm : Form
         };
         hotkey.Items.AddRange(new object[] { "Ctrl+Shift+G", "Ctrl+Alt+Shift+G" });
         hotkey.SelectedIndex = UserPreferences.LoadMoreHotkey() == "CtrlAltShiftG" ? 1 : 0;
-        var gamepad = new CheckBox { Text = "Xbox 手柄长按 Menu 约 1 秒打开详情", Checked = UserPreferences.LoadGamepadMenuHold(),
+        var gamepad = new CheckBox { Text = "", Checked = UserPreferences.LoadGamepadMenuHold(),
             ForeColor = UiStyle.Text, BackColor = UiStyle.Surface, AutoSize = false };
-        var inputHint = UiStyle.Label("普通提醒不获取焦点，10 秒后自动收起。\n主动查看更多后才进入详情；手柄 Menu 可能同时打开游戏菜单。", 9, false, UiStyle.Muted);
+        var inputHint = UiStyle.Label("", 9, false, UiStyle.Muted);
+        refreshPageText += () =>
+        {
+            required.Text = T("不可补救内容提醒", "Missable alerts");
+            requiredHint.Text = T("保护启动后默认开启。在可能错过内容的节点给出提示，详情由你主动展开。", "On by default during protection. You choose how much each alert reveals.");
+            hidden.Text = T("额外开启隐藏地区提示", "Show secret area hints");
+            hiddenHint.Text = T("开启后，也会提醒可回访的隐藏地区；默认关闭。", "Include secret areas you can revisit. Off by default.");
+            keyTitle.Text = T("查看更多的键盘快捷键", "Shortcut for more hints");
+            gamepad.Text = T("Xbox 手柄长按 Menu 约 1 秒打开详情", "Hold Menu on an Xbox controller for 1 second to see details");
+            inputHint.Text = T("普通提醒不获取焦点，10 秒后自动收起。\n主动查看更多后才进入详情；手柄 Menu 可能同时打开游戏菜单。", "Alerts keep the game in focus and disappear after 10 seconds.\nOpen details for more hints. Menu may also open the game menu.");
+        };
         hidden.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveHiddenAreaHints(hidden.Checked));
         hotkey.SelectedIndexChanged += (_, _) => Save(() => UserPreferences.SaveMoreHotkey(hotkey.SelectedIndex == 1 ? "CtrlAltShiftG" : "CtrlShiftG"));
         gamepad.CheckedChanged += (_, _) => Save(() => UserPreferences.SaveGamepadMenuHold(gamepad.Checked));
@@ -114,11 +144,20 @@ internal sealed class GameConfigurationForm : Form
     private void BuildHistory()
     {
         var page = pages[1];
-        var heading = UiStyle.Label("最近收到的提醒", 13, true);
-        var help = UiStyle.Label("双击记录或点击「查看详情」，按需逐级展开提示。", 10, false, UiStyle.Muted);
-        var detail = UiStyle.Button("查看详情", true);
-        var refresh = UiStyle.Button("刷新");
-        history.Columns.Add("时间", 130); history.Columns.Add("提醒", 530);
+        var heading = UiStyle.Label("", 13, true);
+        var help = UiStyle.Label("", 10, false, UiStyle.Muted);
+        var detail = UiStyle.Button("", true);
+        var refresh = UiStyle.Button("");
+        history.Columns.Add("", 130); history.Columns.Add("", 530);
+        refreshPageText += () =>
+        {
+            heading.Text = T("最近收到的提醒", "Recent alerts");
+            help.Text = T("双击记录或点击「查看详情」，按需逐级展开提示。", "Double-click an alert or select View details to reveal hints one at a time.");
+            detail.Text = T("查看详情", "View details");
+            refresh.Text = T("刷新", "Refresh");
+            history.Columns[0].Text = T("时间", "Time");
+            history.Columns[1].Text = T("提醒", "Alert");
+        };
         history.OwnerDraw = true;
         history.DrawColumnHeader += (_, e) =>
         {
@@ -143,7 +182,7 @@ internal sealed class GameConfigurationForm : Form
         clear.Click += (_, _) =>
         {
             try { HistoryStore.Clear(); RefreshHistory(); }
-            catch (Exception ex) { ShowFeedback("清空失败：" + ex.Message, true); return; }
+            catch (Exception ex) { ShowFeedback(T("清空失败：", "Unable to clear history. ") + ex.Message, true); return; }
             try { clearOverlayHistory(); }
             catch (IOException) { }
             catch (InvalidOperationException) { }
@@ -170,15 +209,23 @@ internal sealed class GameConfigurationForm : Form
     private void BuildDiagnostics()
     {
         var page = pages[2];
-        var heading = UiStyle.Label("游戏连接状态", 13, true);
-        var help = UiStyle.Label("测试提醒只检查显示和交互，不代表当前位置有遗漏。", 10, false, UiStyle.Muted);
-        var logs = UiStyle.Button("打开日志目录");
-        var export = UiStyle.Button("导出诊断");
-        var notice = UiStyle.Label("验证版提示：目前配置了 7 条不可补救提醒、6 条可选隐藏地区提示。\n规则主要根据地图与坐标判断，尚不能可靠确认每项内容是否已经完成。", 9, false, UiStyle.Muted);
+        var heading = UiStyle.Label("", 13, true);
+        var help = UiStyle.Label("", 10, false, UiStyle.Muted);
+        var logs = UiStyle.Button("");
+        var export = UiStyle.Button("");
+        var notice = UiStyle.Label("", 9, false, UiStyle.Muted);
+        refreshPageText += () =>
+        {
+            heading.Text = T("游戏连接状态", "Game connection");
+            help.Text = T("测试提醒只检查显示和交互，不代表当前位置有遗漏。", "Send a sample to check the overlay and controls without triggering a real alert.");
+            logs.Text = T("打开日志目录", "Open log folder");
+            export.Text = T("导出诊断", "Export logs");
+            notice.Text = T("验证版提示：目前配置了 7 条不可补救提醒、6 条可选隐藏地区提示。\n规则主要根据地图与坐标判断，尚不能可靠确认每项内容是否已经完成。", "Preview includes 7 missable alerts and 6 optional secret area hints.\nAlerts use map coordinates and may still appear after you finish a quest.");
+        };
         test.Click += (_, _) =>
         {
-            try { showTest(); ShowFeedback("测试提醒已发送，请切回游戏查看。", false); }
-            catch (Exception ex) { ShowFeedback(ex.Message, true); }
+            try { showTest(); ShowFeedback(T("测试提醒已发送，请切回游戏查看。", "Test alert sent. Switch back to the game to view it."), false); }
+            catch (Exception ex) { ShowFeedback(ClientMessages.Display(ex.Message), true); }
         };
         logs.Click += (_, _) =>
         {
@@ -187,7 +234,7 @@ internal sealed class GameConfigurationForm : Form
                 Directory.CreateDirectory(LogDirectory);
                 Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true, ArgumentList = { LogDirectory } });
             }
-            catch (Exception ex) { ShowFeedback("无法打开日志：" + ex.Message, true); }
+            catch (Exception ex) { ShowFeedback(T("无法打开日志：", "Unable to open logs. ") + ex.Message, true); }
         };
         export.Click += (_, _) => ExportDiagnostics();
         page.Controls.AddRange(new Control[] { heading, diagnosticStatus, help, test, logs, export, feedback, notice });
@@ -210,8 +257,8 @@ internal sealed class GameConfigurationForm : Form
 
     private void Save(Action action)
     {
-        try { action(); saved.Text = "已保存，对本机后续提醒生效。"; saved.ForeColor = UiStyle.Success; }
-        catch (Exception ex) { saved.Text = "保存失败：" + ex.Message; saved.ForeColor = UiStyle.Error; }
+        try { action(); saved.Text = T("已保存，对本机后续提醒生效。", "Saved. Changes apply to future alerts on this PC."); saved.ForeColor = UiStyle.Success; }
+        catch (Exception ex) { saved.Text = T("保存失败：", "Unable to save. ") + ex.Message; saved.ForeColor = UiStyle.Error; }
     }
 
     private void RefreshHistory()
@@ -222,13 +269,13 @@ internal sealed class GameConfigurationForm : Form
             foreach (var entry in HistoryStore.Load())
             {
                 var item = new ListViewItem(entry.SeenAt.ToString("MM-dd HH:mm")) { Tag = entry };
-                item.SubItems.Add(entry.Levels[0]); history.Items.Add(item);
+                item.SubItems.Add(entry.Display(0)); history.Items.Add(item);
             }
             emptyHistory.Visible = history.Items.Count == 0;
             clear.Enabled = history.Items.Count > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { emptyHistory.Text = "提醒记录暂时无法读取，请稍后刷新。"; emptyHistory.Visible = true; }
+        { emptyHistory.Text = T("提醒记录暂时无法读取，请稍后刷新。", "Cannot read history. Try refreshing in a moment."); emptyHistory.Visible = true; }
     }
 
     private void OpenHistoryDetail()
@@ -251,8 +298,8 @@ internal sealed class GameConfigurationForm : Form
 
     private void ExportDiagnostics()
     {
-        using var dialog = new SaveFileDialog { Title = "导出黑神话：悟空诊断", Filter = "诊断压缩包 (*.zip)|*.zip",
-            FileName = "后悔药-诊断-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip" };
+        using var dialog = new SaveFileDialog { Title = T("导出黑神话：悟空诊断", "Export Black Myth: Wukong diagnostics"), Filter = T("诊断压缩包 (*.zip)|*.zip", "Diagnostic archive (*.zip)|*.zip"),
+            FileName = T("后悔药-诊断-", "RegretPill-diagnostics-") + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try
         {
@@ -265,10 +312,10 @@ internal sealed class GameConfigurationForm : Form
             }
             var status = archive.CreateEntry("connection.txt");
             using var writer = new StreamWriter(status.Open());
-            writer.WriteLine("后悔药 " + Installation.ProductVersion); writer.WriteLine(statusSummary());
-            ShowFeedback("诊断已导出。", false);
+            writer.WriteLine(T("后悔药 ", "RegretPill ") + Installation.ProductVersion); writer.WriteLine(statusSummary());
+            ShowFeedback(T("诊断已导出。", "Diagnostics exported."), false);
         }
-        catch (Exception ex) { ShowFeedback("导出失败：" + ex.Message, true); }
+        catch (Exception ex) { ShowFeedback(T("导出失败：", "Export failed. ") + ex.Message, true); }
     }
 
     internal void ShowDiagnostics() => ShowPage(2);

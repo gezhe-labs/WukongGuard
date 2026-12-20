@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using RegretPill.Shared;
+using System.Drawing.Imaging;
 
 namespace WukongGuard.Overlay;
 
@@ -18,6 +20,11 @@ internal static class InputSmoke
         // No real controller, game, user preferences or saved games are changed by this test.
         SettingsStore.SaveGamepadMenuHold(false);
         var report = new List<string>();
+        // Provide a separate foreground window on a clean Windows CI desktop.
+        using var foregroundFixture = new Form { Text = "Input smoke fixture", Width = 320, Height = 160 };
+        foregroundFixture.Show();
+        foregroundFixture.Activate();
+        WindowFocus.SetForegroundWindow(foregroundFixture.Handle);
         var previous = WindowFocus.GetForegroundWindow();
         using var alert = new AlertForm(managedSession: true);
         int exitCode = 1;
@@ -32,7 +39,13 @@ internal static class InputSmoke
                 Assert(foreground != IntPtr.Zero && foreground != alert.Handle,
                     "Starting the hidden overlay does not take foreground");
                 if (foreground != previous) report.Add("NOTE: Another foreground change occurred during startup");
-                alert.ShowAlert("overlay_demo_input", new[] { "输入兼容测试：不是真实遗漏提醒。", "一级测试", "二级测试", "三级测试" });
+                const string id = "ch1_wight_before_secret_entry";
+                string[] source = { "若尚未击败幽魂，一旦进入旧观音禅院，幽魂将消失。", "一级测试", "二级测试", "三级测试" };
+                SettingsStore.SaveLanguage("en");
+                alert.ShowAlert(id, source);
+                Assert(Contains(alert, "The Wandering Wight") && Contains(alert, "Closes in"), "English toast");
+                Capture(alert, "toast-en.png");
+                SettingsStore.SaveLanguage("zh");
                 Assert(WindowFocus.GetForegroundWindow() == foreground,
                     "Showing the notification preserves foreground");
                 int styles = GetWindowLong(alert.Handle, -20 /* GWL_EXSTYLE */);
@@ -46,10 +59,14 @@ internal static class InputSmoke
                 SendMessage(alert.Handle, 0x0312, new IntPtr(1), IntPtr.Zero);
                 Assert(!Application.OpenForms.OfType<DetailForm>().Any(),
                     "Details remain closed when the game is not foreground");
+                await Task.Delay(750);
+                Assert(Contains(alert, "若尚未击败幽魂") && Contains(alert, "弹窗"), "Visible toast changes to Chinese");
+                Capture(alert, "toast-zh.png");
+                AssertForeground(foreground);
                 int samples = 0;
                 int externalChanges = 0;
                 var lastForeground = foreground;
-                var deadline = Environment.TickCount64 + 10500;
+                var deadline = Environment.TickCount64 + 9800;
                 while (Environment.TickCount64 < deadline)
                 {
                     await Task.Delay(25);
@@ -64,8 +81,27 @@ internal static class InputSmoke
                 Assert(!alert.Visible, "The notification closes automatically after ten seconds");
                 report.Add($"PASS: Toast never acquired foreground throughout notification and expiry ({samples} samples)");
                 report.Add($"NOTE: Foreground changes between other windows during test={externalChanges}");
+                SettingsStore.SaveLanguage("en");
+                alert.ShowAlert(id, source);
+                alert.ShowAlert("hidden_ch1_old_guanyin", new[] { "第一章还有一处可回访的隐藏地区。", "一", "二", "三" });
+                alert.OpenDetail("smoke");
+                var detail = Application.OpenForms.OfType<DetailForm>().Single();
+                var more = detail.Controls.OfType<Button>().Single(b => b.Text == "More hints");
+                more.PerformClick();
+                Assert(Contains(detail, "Check an early boss"), "Reveal in English");
+                SettingsStore.SaveLanguage("zh");
+                await Task.Delay(750);
+                Assert(Contains(detail, "一级测试") && more.Text == "更多提示", "Live detail retains hint level in Chinese");
+                SettingsStore.SaveLanguage("en");
+                await Task.Delay(750);
+                more.PerformClick();
+                more.PerformClick();
+                Assert(!more.Enabled && Contains(detail, "Defeat the Wandering Wight"), "Last English hint");
+                Capture(detail, "detail-en.png");
+                detail.Close();
+                await Task.Delay(250);
+                Assert(Contains(alert, "You can return") && Contains(alert, "Secret area"), "Queued secret area renders in English");
                 foreground = WindowFocus.GetForegroundWindow();
-                alert.ShowAlert("overlay_demo_input_repeat", new[] { "再次显示测试提醒。", "一级测试", "二级测试", "三级测试" });
                 AssertForeground(foreground);
                 alert.Close();
                 Assert(WindowFocus.GetForegroundWindow() == foreground,
@@ -83,6 +119,15 @@ internal static class InputSmoke
         };
         Application.Run(alert);
         return exitCode;
+
+        bool Contains(Form form, string value) => form.Controls.OfType<Label>().Any(l => l.Text.Contains(value));
+
+        void Capture(Form form, string name)
+        {
+            using var bitmap = new Bitmap(form.Width, form.Height);
+            form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+            bitmap.Save(Path.Combine(output, name), ImageFormat.Png);
+        }
 
         void Assert(bool valid, string name)
         { if (!valid) throw new InvalidOperationException(name); report.Add("PASS: " + name); }

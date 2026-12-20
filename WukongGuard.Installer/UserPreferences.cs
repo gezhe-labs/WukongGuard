@@ -6,7 +6,7 @@ internal static class UserPreferences
 {
     internal static string? SmokeDirectory { get; set; }
     // Keep the original location and keys, so the rebrand retains existing choices.
-    private static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
+    internal static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WukongGuard"), "settings.json");
 
     internal static bool LoadHiddenAreaHints() => ReadBool("HiddenAreaHints", false);
@@ -30,6 +30,7 @@ internal static class UserPreferences
         catch { return "CtrlShiftG"; }
     }
 
+    internal static void SaveLanguage(string value) => Save(RegretPill.Shared.Language.Key, value);
     internal static void SaveHiddenAreaHints(bool value) => Save("HiddenAreaHints", value);
     internal static void SaveGamepadMenuHold(bool value) => Save("GamepadMenuHold", value);
     internal static void SaveSkipCloseToTrayPrompt(bool value) => Save("SkipCloseToTrayPrompt", value);

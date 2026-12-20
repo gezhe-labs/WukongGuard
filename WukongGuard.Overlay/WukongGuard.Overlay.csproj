@@ -7,9 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>WukongGuard.Overlay</AssemblyName>
     <ApplicationIcon>..\assets\regretpill.ico</ApplicationIcon>
-    <Product>后悔药</Product>
+    <Version>0.5.0.6</Version>
+    <Product>RegretPill · 后悔药</Product>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\HistoryStore.cs" Link="Shared\HistoryStore.cs" />
+    <Compile Include="..\Shared\Language.cs" Link="Shared\Language.cs" />
+    <EmbeddedResource Include="..\Shared\alerts.en.json" LogicalName="alerts.en.json" />
+    <Using Include="RegretPill.Shared.Language" Static="true" />
   </ItemGroup>
 </Project>

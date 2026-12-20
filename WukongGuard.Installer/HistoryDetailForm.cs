@@ -5,11 +5,11 @@ namespace WukongGuard.Installer;
 internal sealed class HistoryDetailForm : Form
 {
     private readonly HistoryStore.Entry entry;
-    private readonly Label heading = UiStyle.Label("按需逐级揭示", 18, true);
+    private readonly Label heading = UiStyle.Label(T("按需逐级揭示", "Reveal one hint at a time"), 18, true);
     private readonly TextBox text = new() { ReadOnly = true, Multiline = true, BorderStyle = BorderStyle.None,
         ScrollBars = ScrollBars.Vertical, BackColor = UiStyle.Canvas, ForeColor = UiStyle.Text };
-    private readonly Label levelText = UiStyle.Label("提示级别 0", 9, false, UiStyle.Muted);
-    private readonly RoundedButton next = UiStyle.Button("更多提示", true), close = UiStyle.Button("关闭");
+    private readonly Label levelText = UiStyle.Label(T("提示级别 0", "Hint level 0"), 9, false, UiStyle.Muted);
+    private readonly RoundedButton next = UiStyle.Button(T("更多提示", "More hints"), true), close = UiStyle.Button(T("关闭", "Close"));
     private int level;
 
     internal HistoryDetailForm(HistoryStore.Entry entry)
@@ -17,7 +17,7 @@ internal sealed class HistoryDetailForm : Form
         this.entry = entry;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        Text = "后悔药 · 黑神话：悟空提醒详情";
+        Text = T("后悔药 · 黑神话：悟空提醒详情", "RegretPill · Black Myth: Wukong alert");
         ClientSize = new Size(650, 360);
         MinimumSize = new Size(570, 320);
         StartPosition = FormStartPosition.CenterParent;
@@ -25,15 +25,15 @@ internal sealed class HistoryDetailForm : Form
         ForeColor = UiStyle.Text;
         Font = new Font("Microsoft YaHei UI", 11);
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        text.Text = entry.Levels[0];
+        text.Text = entry.Display(0);
         next.Click += (_, _) =>
         {
             if (level >= 3) return;
             level++;
-            text.Text = this.entry.Levels[level];
-            levelText.Text = "提示级别 " + level;
+            text.Text = this.entry.Display(level);
+            levelText.Text = T("提示级别 ", "Hint level ") + level;
             next.Enabled = level < 3;
-            if (level == 3) next.Text = "已全部展开";
+            if (level == 3) next.Text = T("已全部展开", "All revealed");
         };
         close.Click += (_, _) => Close();
         CancelButton = close;

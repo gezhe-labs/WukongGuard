@@ -2,13 +2,13 @@ namespace WukongGuard.Installer;
 
 internal sealed class CloseToTrayForm : Form
 {
-    private readonly Label heading = UiStyle.Label("收起到托盘？", 18, true);
+    private readonly Label heading = UiStyle.Label(T("收起到托盘？", "Minimize to tray?"), 18, true);
     private readonly Label explanation = UiStyle.Label(
-        "关闭窗口后，后悔药会收起到托盘。已启动的保护会继续运行；如需退出，请使用托盘菜单。", 10);
-    private readonly CheckBox doNotRemind = new() { Text = "不再提醒", ForeColor = UiStyle.Text,
+        T("关闭窗口后，后悔药会收起到托盘。已启动的保护会继续运行；如需退出，请使用托盘菜单。", "RegretPill will stay in the system tray. Active protection will keep running. Use the tray menu to quit."), 10);
+    private readonly CheckBox doNotRemind = new() { Text = T("不再提醒", "Don’t ask again"), ForeColor = UiStyle.Text,
         BackColor = UiStyle.Canvas, AutoSize = false };
     private readonly Label feedback = UiStyle.Label("", 9, false, UiStyle.Error);
-    private readonly RoundedButton hide = UiStyle.Button("收起到托盘", true), cancel = UiStyle.Button("取消");
+    private readonly RoundedButton hide = UiStyle.Button(T("收起到托盘", "Hide to tray"), true), cancel = UiStyle.Button(T("取消", "Cancel"));
 
     internal CheckBox DoNotRemind => doNotRemind;
     internal RoundedButton HideAction => hide;
@@ -18,7 +18,7 @@ internal sealed class CloseToTrayForm : Form
     {
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        Text = "后悔药";
+        Text = T("后悔药", "RegretPill");
         ClientSize = new Size((int)(520 * UiStyle.PreviewScale), (int)(292 * UiStyle.PreviewScale));
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false; MinimizeBox = false;
@@ -45,7 +45,7 @@ internal sealed class CloseToTrayForm : Form
             catch (Exception ex)
             {
                 Installation.Log(ex.ToString());
-                feedback.Text = "无法保存选择，请取消勾选后重试。";
+                feedback.Text = T("无法保存选择，请取消勾选后重试。", "Could not save. Uncheck the box and try again.");
             }
         };
     }

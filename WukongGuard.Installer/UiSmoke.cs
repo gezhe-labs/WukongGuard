@@ -1,4 +1,5 @@
 using System.Drawing.Imaging;
+using RegretPill.Shared;
 
 namespace WukongGuard.Installer;
 
@@ -17,6 +18,9 @@ internal static class UiSmoke
         UserPreferences.SmokeDirectory = Path.Combine(root, ".ui-profile");
         Directory.CreateDirectory(UserPreferences.SmokeDirectory);
         UserPreferences.SaveSkipCloseToTrayPrompt(false);
+        UserPreferences.SaveHiddenAreaHints(true);
+        UserPreferences.SaveMoreHotkey("CtrlAltShiftG");
+        Language.Reload(UserPreferences.SettingsPath);
         RegretPill.Shared.HistoryStore.Clear();
         Installation.InstallAsync(root, _ => { }).GetAwaiter().GetResult();
         using var open = new EventWaitHandle(false, EventResetMode.AutoReset);
@@ -32,6 +36,17 @@ internal static class UiSmoke
                 Assert(!form.IsArmed && !SessionControl.IsActive(root) && !File.Exists(SessionControl.SessionFile),
                     "Opening EXE does not arm protection");
                 Assert(form.FooterRightAligned, "Button and guidance align with the game card right edge");
+                Assert(form.LanguagePicker.SelectedIndex == 0, "Old preferences without language use system default");
+                form.LanguagePicker.SelectedIndex = 1;
+                Assert(form.PrimaryButton.Text == "启动保护" && form.Card.StatusText == "保护尚未启动", "Chinese controls");
+                Capture(form, "home-zh.png");
+                form.LanguagePicker.SelectedIndex = 2;
+                Assert(form.PrimaryButton.Text == "Start protection" && form.Card.StatusText == "Protection is off",
+                    "Changing to English refreshes the home page");
+                Language.Select(null);
+                Language.Reload(UserPreferences.SettingsPath);
+                Assert(Language.Preference == "en" && UserPreferences.LoadHiddenAreaHints()
+                    && UserPreferences.LoadMoreHotkey() == "CtrlAltShiftG", "Language persists without overwriting settings");
                 VerifyButtons(form, "homepage");
                 Capture(form, "home-idle.png");
                 foreach (var stage in new[] { LauncherStage.Preparing, LauncherStage.Ready, LauncherStage.Connecting,
@@ -53,7 +68,7 @@ internal static class UiSmoke
                     Capture(scaled, "home-scale-" + (int)(scale * 100) + ".png");
                     Assert(scaled.FooterRightAligned, "Scaled layout retains right alignment at " + (int)(scale * 100) + "%");
                     scaled.RequestExit();
-                    using var scaledConfig = new GameConfigurationForm(() => "保护尚未启动", () => false, () => { }, () => { })
+                    using var scaledConfig = new GameConfigurationForm(() => StagePresentation.For(LauncherStage.Idle).Heading, () => false, () => { }, () => { })
                         { Opacity = 0, ShowInTaskbar = false };
                     scaledConfig.Show();
                     VerifyButtons(scaledConfig, "configuration at " + (int)(scale * 100) + "%");
@@ -62,11 +77,20 @@ internal static class UiSmoke
                 }
                 UiStyle.PreviewScale = 1f;
                 report.Add("PASS: rendered compact, 125% and 150% font and layout metrics");
-                using (var config = new GameConfigurationForm(() => "保护尚未启动\n先启用保护，再从 Steam 启动游戏。",
+                using (var config = new GameConfigurationForm(() => StagePresentation.For(LauncherStage.Idle).Guidance,
                     () => false, () => { }, () => { }) { Opacity = 0, ShowInTaskbar = false })
                 {
                     config.Show(form);
-                    RegretPill.Shared.HistoryStore.Add("ui_sample", new[] { "测试记录：关键节点前的提醒。", "一级提示", "二级提示", "三级提示" });
+                    HistoryStore.Add("hidden_ch1_old_guanyin", new[] { "第一章还有一处可回访的隐藏地区。", "一级提示", "二级提示", "三级提示" });
+                    var entry = HistoryStore.Load()[0];
+                    Assert(entry.Display(0).StartsWith("You can return"), "Previous Chinese history renders in English");
+                    Language.Select("zh");
+                    config.ApplyLanguage();
+                    config.PreviewPage(1);
+                    Assert(entry.Display(0) == entry.Levels[0] && config.Text.Contains("配置"), "History retains original Chinese");
+                    Capture(config, "config-zh.png");
+                    Language.Select("en");
+                    config.ApplyLanguage();
                     for (int page = 0; page < 3; page++)
                     { config.PreviewPage(page); VerifyButtons(config, "configuration page " + page); Capture(config, "config-" + page + ".png"); }
                     using (var detail = new HistoryDetailForm(RegretPill.Shared.HistoryStore.Load()[0])
@@ -86,6 +110,12 @@ internal static class UiSmoke
                 Assert(form.IsArmed && form.CurrentStage == LauncherStage.Ready
                     && SessionControl.IsActive(root) && File.Exists(SessionControl.SessionFile),
                     "Explicit start prepares and arms one session");
+                form.LanguagePicker.SelectedIndex = 1;
+                Assert(form.IsArmed && form.PrimaryButton.Text == "取消待命", "Chinese switch while armed");
+                form.LanguagePicker.SelectedIndex = 0;
+                Assert(form.IsArmed && Language.Preference == "system", "Return to system language while armed");
+                form.LanguagePicker.SelectedIndex = 2;
+                Assert(form.IsArmed && form.PrimaryButton.Text == "Cancel standby", "English switch while armed");
                 SessionControl.CleanupDisabled(root);
                 Assert(SessionControl.IsActive(root) && File.Exists(SessionControl.SessionFile),
                     "Previous cleanup cannot revoke the current session");

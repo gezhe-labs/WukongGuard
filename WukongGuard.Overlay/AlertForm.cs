@@ -24,9 +24,13 @@ internal sealed class AlertForm : Form
     private readonly Label detail = new();
     private readonly Label countdown = new();
     private readonly NotifyIcon trayIcon = new();
-    private readonly ToolStripMenuItem statusItem = new("状态：等待游戏消息") { Enabled = false };
-    private readonly ToolStripMenuItem historyMenu = new("最近提醒");
-    private readonly ToolStripMenuItem settingsMenu = new("黑神话：悟空 · 游戏配置");
+    private readonly ToolStripMenuItem statusItem = new() { Enabled = false };
+    private readonly ToolStripMenuItem historyMenu = new();
+    private readonly ToolStripMenuItem settingsMenu = new();
+    private readonly ToolStripMenuItem openItem = new(), quitItem = new();
+    private readonly System.Windows.Forms.Timer languageTimer = new() { Interval = 500 };
+    private string runtimeStatus = "等待游戏消息";
+    private string activeId = "";
     private bool gamepadEnabled;
     private readonly System.Windows.Forms.Timer countdownTimer = new() { Interval = 100 };
     private readonly System.Windows.Forms.Timer gamepadTimer = new() { Interval = 50 };
@@ -65,7 +69,6 @@ internal sealed class AlertForm : Form
 
     internal AlertForm(bool exitWithGame = false, bool managedSession = false)
     {
-        Text = "后悔药";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -77,7 +80,6 @@ internal sealed class AlertForm : Form
         Font = new Font("Microsoft YaHei UI", 10f);
         Opacity = 0;
 
-        title.Text = "后悔药  ·  防遗漏提醒";
         title.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
         title.ForeColor = Color.FromArgb(225, 183, 104);
         title.SetBounds(20, 12, 500, 25);
@@ -85,11 +87,9 @@ internal sealed class AlertForm : Form
         message.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
         message.SetBounds(20, 42, 588, 51);
 
-        detail.Text = "按 Ctrl+Shift+G 查看更多提示";
         detail.ForeColor = Color.FromArgb(173, 163, 145);
         detail.SetBounds(20, 97, 590, 23);
 
-        countdown.Text = $"弹窗 {AlertTimeoutMilliseconds / 1000} 秒后自动关闭";
         countdown.Font = new Font(Font.FontFamily, 9f);
         countdown.ForeColor = Color.FromArgb(195, 174, 140);
         countdown.SetBounds(20, 127, 350, 24);
@@ -100,20 +100,27 @@ internal sealed class AlertForm : Form
         var trayMenu = new ContextMenuStrip();
         trayMenu.Items.Add(statusItem);
         trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("打开后悔药", null, (_, _) => SignalLauncher(@"Local\RegretPillOpenPanel"));
+        openItem.Click += (_, _) => SignalLauncher(@"Local\RegretPillOpenPanel");
+        trayMenu.Items.Add(openItem);
         historyMenu.Enabled = false;
         trayMenu.Items.Add(historyMenu);
         gamepadEnabled = SettingsStore.LoadGamepadMenuHold();
         settingsMenu.Click += (_, _) => SignalLauncher(@"Local\RegretPillOpenSettings");
         trayMenu.Items.Add(settingsMenu);
         trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("退出后悔药", null, (_, _) =>
+        quitItem.Click += (_, _) =>
         {
             SignalLauncher(@"Local\RegretPillQuit");
             Close();
-        });
+        };
+        trayMenu.Items.Add(quitItem);
         trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Shield;
-        trayIcon.Text = "后悔药 · 游戏防遗漏提醒";
+        ApplyLanguage();
+        languageTimer.Tick += (_, _) =>
+        {
+            if (IsToastVisible || detailForm != null || trayIcon.Visible) RefreshLanguage();
+        };
+        languageTimer.Start();
         trayIcon.ContextMenuStrip = trayMenu;
         trayIcon.Visible = !managedSession;
         LoadHistory();
@@ -144,6 +151,7 @@ internal sealed class AlertForm : Form
             gamepadTimer.Dispose();
             gameWatchTimer.Stop();
             gameWatchTimer.Dispose();
+            languageTimer.Dispose();
             detailForm?.Close();
             trayIcon.Visible = false;
             trayIcon.Dispose();
@@ -168,7 +176,8 @@ internal sealed class AlertForm : Form
 
     internal void SetStatus(string status)
     {
-        statusItem.Text = "状态：" + status;
+        runtimeStatus = status;
+        statusItem.Text = T("状态：", "Status: ") + Language.Runtime(status);
         try
         {
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -194,14 +203,9 @@ internal sealed class AlertForm : Form
         StopInputListening();
         countdownTimer.Stop();
         levels = (string[])spoilerLevels.Clone();
-        bool preview = id.StartsWith("preview_", StringComparison.Ordinal);
-        bool autoExperience = id.StartsWith("auto_experience_", StringComparison.Ordinal);
-        bool hiddenArea = id.StartsWith("hidden_", StringComparison.Ordinal);
-        title.Text = autoExperience ? "后悔药  ·  自动体验提醒"
-            : preview ? "后悔药  ·  提醒预览"
-            : hiddenArea ? "后悔药  ·  隐藏地区提示"
-            : "后悔药  ·  不可补救提醒";
-        message.Text = levels[0];
+        activeId = id;
+        RefreshLanguage();
+        RenderAlert();
         var screen = Screen.FromHandle(GetGameWindowOrSelf()).Bounds;
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
         Opacity = 0.96;
@@ -214,6 +218,50 @@ internal sealed class AlertForm : Form
             + $"foreground_after={WindowFocus.GetForegroundWindow()} raised={raised}");
         StartInputListening();
         RestartCountdown();
+    }
+
+    internal static string Heading(string id, bool history)
+    {
+        if (id.StartsWith("overlay_demo", StringComparison.Ordinal))
+            return T("后悔药  ·  测试提醒", "RegretPill  ·  Test alert");
+        if (id.StartsWith("auto_experience_", StringComparison.Ordinal))
+            return T("后悔药  ·  自动体验提醒", "RegretPill  ·  Demo alert");
+        if (id.StartsWith("preview_", StringComparison.Ordinal))
+            return T("后悔药  ·  提醒预览", "RegretPill  ·  Alert preview");
+        if (id.StartsWith("hidden_", StringComparison.Ordinal))
+            return T("后悔药  ·  隐藏地区提示", "RegretPill  ·  Secret area");
+        return history ? T("后悔药  ·  历史提醒", "RegretPill  ·  Past alert")
+                       : T("后悔药  ·  不可补救提醒", "RegretPill  ·  Missable alert");
+    }
+
+    private void RefreshLanguage()
+    {
+        if (Language.Reload(SettingsStore.SettingsPath)) ApplyLanguage();
+    }
+
+    private void ApplyLanguage()
+    {
+        Text = T("后悔药", "RegretPill");
+        trayIcon.Text = T("后悔药 · 游戏防遗漏提醒", "RegretPill · Missable alerts");
+        statusItem.Text = T("状态：", "Status: ") + Language.Runtime(runtimeStatus);
+        openItem.Text = T("打开后悔药", "Open RegretPill");
+        settingsMenu.Text = T("黑神话：悟空 · 游戏配置", "Black Myth: Wukong · Game settings");
+        quitItem.Text = T("退出后悔药", "Quit RegretPill");
+        historyMenu.Text = T("最近提醒", "Recent alerts");
+        RebuildHistoryMenu();
+        if (IsToastVisible)
+        {
+            RenderAlert();
+            UpdateInputHint();
+            UpdateCountdown();
+        }
+        detailForm?.ApplyLanguage();
+    }
+
+    private void RenderAlert()
+    {
+        title.Text = Heading(activeId, false);
+        message.Text = AlertText.Level(activeId, levels, 0);
     }
 
     private void RememberAlert(string id, string[] spoilerLevels)
@@ -245,11 +293,11 @@ internal sealed class AlertForm : Form
         historyMenu.DropDownItems.Clear();
         foreach (var entry in history)
         {
-            var item = new ToolStripMenuItem(entry.SeenAt.ToString("HH:mm:ss") + "  " + entry.Levels[0]);
+            var item = new ToolStripMenuItem(entry.SeenAt.ToString("HH:mm:ss") + "  " + AlertText.Level(entry.Id, entry.Levels, 0));
             item.Click += (_, _) => OpenHistoryDetail(entry);
             historyMenu.DropDownItems.Add(item);
         }
-        historyMenu.Enabled = true;
+        historyMenu.Enabled = history.Count > 0;
     }
 
     private sealed class AlertEntry
@@ -319,9 +367,9 @@ internal sealed class AlertForm : Form
     private void UpdateInputHint()
     {
         string keyboard = activeHotkey.Length > 0
-            ? $"按 {activeHotkey} 查看更多"
-            : "键盘快捷键被占用 · 可从托盘“最近提醒”查看";
-        string gamepad = gamepadEnabled ? " · 手柄长按 Menu 1 秒" : "";
+            ? T($"按 {activeHotkey} 查看更多", $"Press {activeHotkey} for more hints")
+            : T("快捷键被占用 · 请查看提醒记录", "Shortcut in use · Check alert history");
+        string gamepad = gamepadEnabled ? T(" · 手柄长按 Menu 1 秒", " · Hold Menu for 1s") : "";
         detail.Text = keyboard + gamepad;
     }
 
@@ -342,18 +390,16 @@ internal sealed class AlertForm : Form
     private void OpenHistoryDetail(AlertEntry entry)
     {
         if (detailForm != null) { detailForm.Activate(); return; }
-        string heading = entry.Id.StartsWith("hidden_", StringComparison.Ordinal)
-            ? "后悔药  ·  隐藏地区提示" : "后悔药  ·  历史提醒";
-        ShowDetail(heading, entry.Levels, "history");
+        ShowDetail(entry.Id, entry.Levels, "history");
     }
 
-    private void OpenDetail(string origin)
+    internal void OpenDetail(string origin)
     {
         if (!IsToastVisible) return;
-        ShowDetail(title.Text, levels, origin);
+        ShowDetail(activeId, levels, origin);
     }
 
-    private void ShowDetail(string heading, string[] spoilerLevels, string origin)
+    private void ShowDetail(string id, string[] spoilerLevels, string origin)
     {
         var gameWindow = GetGameWindowOrSelf();
         bool returnToGame = gameWindow != Handle && WindowFocus.IsForeground(gameWindow);
@@ -361,7 +407,7 @@ internal sealed class AlertForm : Form
             + $"foreground={WindowFocus.GetForegroundWindow()} return_to_game={returnToGame}");
         var screen = Screen.FromHandle(gameWindow).Bounds;
         HideAlert(false);
-        var dialog = new DetailForm(heading, spoilerLevels, screen, gameWindow, returnToGame);
+        var dialog = new DetailForm(id, spoilerLevels, screen, gameWindow, returnToGame, origin == "history");
         detailForm = dialog;
         dialog.FormClosed += (_, _) =>
         {
@@ -408,7 +454,7 @@ internal sealed class AlertForm : Form
             return;
         }
         int seconds = (int)Math.Ceiling(remaining / 1000.0);
-        countdown.Text = $"弹窗 {seconds} 秒后自动关闭";
+        countdown.Text = T($"弹窗 {seconds} 秒后自动关闭", $"Closes in {seconds}s");
     }
 
     private static void SetRoundedRegion(Control control, int radius)

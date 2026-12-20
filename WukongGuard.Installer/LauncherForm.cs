@@ -1,3 +1,4 @@
+using RegretPill.Shared;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -12,23 +13,29 @@ internal sealed class LauncherForm : Form
     private readonly EventWaitHandle openPanel, openSettings, quit;
     private readonly Panel header = new(), footer = new();
     private readonly CardListPanel cards = new();
-    private readonly Label brand = UiStyle.Label("后悔药", 28, true);
-    private readonly Label promise = UiStyle.Label("在错过之前提醒你，避免遗漏无法补救的支线与隐藏内容。", 11, false, UiStyle.Muted);
-    private readonly Label libraryTitle = UiStyle.Label("支持的游戏", 12, true);
-    private readonly Label version = UiStyle.Label(Installation.ProductVersion + " · 验证版", 9, false, UiStyle.Muted);
+    private readonly Label brand = UiStyle.Label("", 28, true);
+    private readonly Label promise = UiStyle.Label("", 11, false, UiStyle.Muted);
+    private readonly Label libraryTitle = UiStyle.Label("", 12, true);
+    private readonly Label version = UiStyle.Label("", 9, false, UiStyle.Muted);
     private readonly GameCard gameCard = new();
     private readonly SurfacePanel upcoming = new();
     private readonly Label upcomingMark = UiStyle.Label("＋", 30, false, UiStyle.Accent);
-    private readonly Label upcomingTitle = UiStyle.Label("更多游戏更新中", 14, true);
-    private readonly Label upcomingHint = UiStyle.Label("新的冒险，也值得少一点遗憾。", 10, false, UiStyle.Muted);
+    private readonly Label upcomingTitle = UiStyle.Label("", 14, true);
+    private readonly Label upcomingHint = UiStyle.Label("", 10, false, UiStyle.Muted);
     private readonly Label actionGuidance = UiStyle.Label("", 10, false, UiStyle.Muted);
-    private readonly RoundedButton actionButton = UiStyle.Button("启动保护", true);
-    private readonly LinkLabel stopLink = new() { Text = "停止保护", LinkColor = UiStyle.Muted,
+    private readonly RoundedButton actionButton = UiStyle.Button("", true);
+    private readonly LinkLabel stopLink = new() { Text = "", LinkColor = UiStyle.Muted,
         ActiveLinkColor = UiStyle.Accent, VisitedLinkColor = UiStyle.Muted, AutoSize = false, LinkBehavior = LinkBehavior.HoverUnderline };
     private readonly ProgressBar progress = new() { Style = ProgressBarStyle.Marquee, Visible = false };
     private readonly NotifyIcon tray = new();
     private readonly ToolStripMenuItem trayStatus = new() { Enabled = false };
-    private readonly ToolStripMenuItem trayStop = new("停止保护");
+    private readonly ToolStripMenuItem trayStop = new(), trayOpen = new(), traySettings = new(), trayQuit = new();
+    private readonly ComboBox language = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, BackColor = UiStyle.Raised, ForeColor = UiStyle.Text,
+        FlatStyle = FlatStyle.Flat, AccessibleName = "语言 / Language"
+    };
+    private bool updatingLanguage;
     private readonly System.Windows.Forms.Timer sessionTimer = new() { Interval = 1000 };
     private readonly ToolTip tips = new() { AutoPopDelay = 15000 };
     private GameConfigurationForm? configuration;
@@ -57,7 +64,6 @@ internal sealed class LauncherForm : Form
         gameRoot = smokeRoot ?? UserPreferences.LoadGameRoot() ?? Installation.TryFindGameRoot() ?? "";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        Text = "后悔药 · 游戏防遗漏提醒";
         ClientSize = new Size((int)(1120 * UiStyle.PreviewScale), (int)(740 * UiStyle.PreviewScale));
         MinimumSize = new Size((int)(790 * UiStyle.PreviewScale), (int)(620 * UiStyle.PreviewScale));
         StartPosition = FormStartPosition.CenterScreen;
@@ -69,7 +75,8 @@ internal sealed class LauncherForm : Form
 
         header.BackColor = Color.FromArgb(27, 31, 38);
         header.Paint += PaintBrand;
-        header.Controls.AddRange(new Control[] { brand, promise, version });
+        header.Controls.AddRange(new Control[] { brand, promise, version, language });
+        language.SelectedIndexChanged += (_, _) => ChangeLanguage();
         cards.Controls.AddRange(new Control[] { gameCard, upcoming });
         upcoming.Controls.AddRange(new Control[] { upcomingMark, upcomingTitle, upcomingHint });
         footer.BackColor = UiStyle.Canvas;
@@ -87,21 +94,73 @@ internal sealed class LauncherForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(trayStatus);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("打开后悔药", null, (_, _) => RestoreWindow());
-        menu.Items.Add("黑神话：悟空 · 游戏配置", null, (_, _) => { RestoreWindow(); OpenConfiguration(false); });
+        trayOpen.Click += (_, _) => RestoreWindow();
+        menu.Items.Add(trayOpen);
+        traySettings.Click += (_, _) => { RestoreWindow(); OpenConfiguration(false); };
+        menu.Items.Add(traySettings);
         trayStop.Click += (_, _) => StopProtection();
         menu.Items.Add(trayStop);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出后悔药", null, (_, _) => RequestExit());
+        trayQuit.Click += (_, _) => RequestExit();
+        menu.Items.Add(trayQuit);
         tray.Icon = Icon ?? SystemIcons.Application;
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => RestoreWindow();
+        ApplyLanguage();
         tray.Visible = !smokeMode;
         sessionTimer.Tick += SessionTick;
         sessionTimer.Start();
         FormClosing += ClosingSession;
         FormClosed += (_, _) => { sessionTimer.Dispose(); configuration?.Close(); tray.Visible = false; tray.Dispose(); tips.Dispose(); };
         SetStage(SessionControl.IsGameRunning ? LauncherStage.GameAlreadyRunning : LauncherStage.Idle);
+    }
+
+    internal ComboBox LanguagePicker => language;
+
+    private void ChangeLanguage()
+    {
+        if (updatingLanguage || language.SelectedIndex < 0) return;
+        var value = language.SelectedIndex switch { 1 => "zh", 2 => "en", _ => "system" };
+        if (value == Language.Preference) return;
+        try
+        {
+            UserPreferences.SaveLanguage(value);
+            Language.Select(value);
+        }
+        catch (Exception ex)
+        {
+            Installation.Log(ex.ToString());
+            MessageBox.Show(this, T("无法保存语言设置，请检查设置文件。", "Cannot save language. Check the settings file."),
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        ApplyLanguage();
+    }
+
+    private void ApplyLanguage()
+    {
+        updatingLanguage = true;
+        try
+        {
+            language.Items.Clear();
+            language.Items.AddRange(new object[] { T("跟随系统", "System default"), "简体中文", "English" });
+            language.SelectedIndex = Language.Preference switch { "zh" => 1, "en" => 2, _ => 0 };
+        }
+        finally { updatingLanguage = false; }
+        Text = T("后悔药 · 游戏防遗漏提醒", "RegretPill · Missable alerts");
+        version.Text = Installation.ProductVersion + T(" · 验证版", " · Preview");
+        brand.Text = T("后悔药", "RegretPill");
+        promise.Text = T("在错过之前提醒你，避免遗漏无法补救的支线与隐藏内容。", "Get a heads-up before you miss a quest or a secret area.");
+        libraryTitle.Text = T("支持的游戏", "Supported games");
+        upcomingTitle.Text = T("更多游戏更新中", "More games");
+        upcomingHint.Text = T("新的冒险，也值得少一点遗憾。", "Support for more games is on the way.");
+        stopLink.Text = T("停止保护", "Stop protection");
+        trayOpen.Text = T("打开后悔药", "Open RegretPill");
+        traySettings.Text = T("黑神话：悟空 · 游戏配置", "Black Myth: Wukong · Game settings");
+        trayQuit.Text = T("退出后悔药", "Quit RegretPill");
+        trayStop.Text = stopLink.Text;
+        gameCard.ApplyLanguage();
+        ApplyStage();
+        if (configuration is { IsDisposed: false }) configuration.ApplyLanguage();
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -111,9 +170,10 @@ internal sealed class LauncherForm : Form
         int P(int n) => UiStyle.Pixels(this, n);
         int inset = P(32), gap = P(22), headerHeight = P(132), footerHeight = P(132);
         header.SetBounds(0, 0, ClientSize.Width, headerHeight);
-        brand.SetBounds(P(112), P(33), P(400), P(52));
+        brand.SetBounds(P(112), P(33), P(240), P(52));
         promise.SetBounds(P(114), P(94), ClientSize.Width - P(148), P(32));
-        version.SetBounds(ClientSize.Width - P(192), P(44), P(160), P(25));
+        version.SetBounds(ClientSize.Width - P(402), P(47), P(182), P(25));
+        language.SetBounds(ClientSize.Width - P(207), P(43), P(175), P(30));
         libraryTitle.SetBounds(inset, headerHeight + P(25), ClientSize.Width - inset * 2, P(30));
         footer.SetBounds(inset, ClientSize.Height - footerHeight, ClientSize.Width - inset * 2, footerHeight - P(10));
         cards.SetBounds(inset, headerHeight + P(66), ClientSize.Width - inset * 2,
@@ -139,7 +199,7 @@ internal sealed class LauncherForm : Form
         int guideWidth = Math.Min(P(555), actionRight);
         int guideLeft = actionRight - guideWidth;
         actionGuidance.SetBounds(guideLeft, P(80), guideWidth, P(42));
-        stopLink.SetBounds(0, P(18), P(105), P(27));
+        stopLink.SetBounds(0, P(18), P(180), P(27));
         progress.SetBounds(guideLeft, P(3), guideWidth, P(4));
     }
 
@@ -164,7 +224,7 @@ internal sealed class LauncherForm : Form
     private void ChooseDirectory()
     {
         if (busy || armedHere) return;
-        using var dialog = new FolderBrowserDialog { Description = "选择包含游戏的 BlackMythWukong 文件夹", UseDescriptionForTitle = true };
+        using var dialog = new FolderBrowserDialog { Description = T("选择包含游戏的 BlackMythWukong 文件夹", "Select the BlackMythWukong game folder"), UseDescriptionForTitle = true };
         if (Directory.Exists(gameRoot)) dialog.SelectedPath = gameRoot;
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (!Installation.IsGameRoot(dialog.SelectedPath))
@@ -309,14 +369,15 @@ internal sealed class LauncherForm : Form
         actionButton.Enabled = view.Enabled && !busy;
         actionButton.Primary = view.Primary;
         actionGuidance.Text = view.Guidance;
-        gameCard.SetStatus(view, lastDetail.Length == 0 ? null : Shorten(lastDetail, 90));
+        var detail = ClientMessages.Display(lastDetail);
+        gameCard.SetStatus(view, stage == LauncherStage.Idle, detail.Length == 0 ? null : Shorten(detail, 130));
         gameCard.DirectoryEditable = !armedHere && !busy;
         progress.Visible = stage == LauncherStage.Preparing;
         stopLink.Visible = armedHere && stage is LauncherStage.Connecting or LauncherStage.RuntimeIssue;
-        trayStatus.Text = "黑神话：悟空 · " + view.Heading;
+        trayStatus.Text = T("黑神话：悟空 · ", "Black Myth: Wukong · ") + view.Heading;
         trayStop.Enabled = armedHere && !busy;
-        tray.Text = "后悔药 · " + view.Heading;
-        tips.SetToolTip(gameCard, lastDetail);
+        tray.Text = T("后悔药 · ", "RegretPill · ") + view.Heading;
+        tips.SetToolTip(gameCard, detail);
     }
 
     private static string Shorten(string value, int max) => value.Length > max ? value[..max] + "…" : value;
@@ -340,8 +401,8 @@ internal sealed class LauncherForm : Form
     }
 
     private string StatusSummary() => StagePresentation.For(stage).Heading
-        + (lastDetail.Length > 0 ? "\n" + lastDetail : "\n" + StagePresentation.For(stage).Guidance)
-        + (latestRuntime.Length > 0 ? "\n\n" + latestRuntime : "");
+        + (lastDetail.Length > 0 ? "\n" + ClientMessages.Display(lastDetail) : "\n" + StagePresentation.For(stage).Guidance)
+        + (latestRuntime.Length > 0 ? "\n\n" + Language.Runtime(latestRuntime) : "");
 
     internal void RequestExit()
     {

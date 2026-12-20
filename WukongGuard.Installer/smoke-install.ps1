@@ -2,7 +2,7 @@ param([string]$Executable = '')
 
 $ErrorActionPreference = 'Stop'
 if (Get-Process -Name 'b1-Win64-Shipping' -ErrorAction SilentlyContinue) { throw 'Close the real game before the smoke test.' }
-if (-not $Executable) { $Executable = Join-Path $PSScriptRoot 'dist\后悔药-0.5.0-rc5.exe' }
+if (-not $Executable) { $Executable = Join-Path $PSScriptRoot 'dist\RegretPill-0.5.0-rc6.exe' }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $stage = Join-Path $PSScriptRoot 'dist-stage'
 $fixture = Join-Path $stage ('smoke-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -35,7 +35,7 @@ foreach ($file in @('WukongGuard.mod-disabled','rules.json','Overlay\WukongGuard
         '.product-version.txt','.package-sha256.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $mod $file))) { throw "Missing $file" }
 }
-if ((Get-Content -LiteralPath (Join-Path $mod '.product-version.txt') -Raw).Trim() -ne '0.5.0-rc5') {
+if ((Get-Content -LiteralPath (Join-Path $mod '.product-version.txt') -Raw).Trim() -ne '0.5.0-rc6') {
     throw 'Incorrect product version marker.'
 }
 if (Test-Path -LiteralPath (Join-Path $mod 'WukongGuard.dll')) { throw 'Mod was left active.' }
@@ -46,6 +46,18 @@ $preview = Join-Path $fixture 'ui-preview'
 $ui = Start-Process -FilePath $Executable -ArgumentList @('--smoke-ui','--game-root',('"' + $fixture + '"'),
     '--output',('"' + $preview + '"')) -PassThru -Wait -WindowStyle Hidden
 if ($ui.ExitCode -ne 0) { throw "Launcher UI checks failed. See $preview" }
+$inputPreview = Join-Path $fixture 'input-preview'
+$overlay = Join-Path $mod 'Overlay\WukongGuard.Overlay.exe'
+$oldRoot = $env:DOTNET_ROOT
+$oldRoot64 = $env:DOTNET_ROOT_X64
+try {
+    $env:DOTNET_ROOT = $env:DOTNET_ROOT_X64 = Join-Path $mod 'Overlay\Runtime'
+    $inputCheck = Start-Process -FilePath $overlay -ArgumentList @('--smoke-input','--output',('"' + $inputPreview + '"')) -PassThru -Wait
+    if ($inputCheck.ExitCode -ne 0) { throw "Overlay input checks failed. See $inputPreview" }
+} finally {
+    $env:DOTNET_ROOT = $oldRoot
+    $env:DOTNET_ROOT_X64 = $oldRoot64
+}
 $uninstall = Join-Path $PSScriptRoot '..\WukongGuard\release\uninstall.ps1'
 & $uninstall -GameRoot $fixture | Out-Null
 foreach ($file in @('WukongGuard.mod-disabled','.product-version.txt','.package-sha256.txt')) {

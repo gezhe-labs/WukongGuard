@@ -5,7 +5,7 @@ namespace WukongGuard.Overlay;
 internal static class SettingsStore
 {
     internal static string? SmokeDirectory { get; set; }
-    private static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
+    internal static string SettingsPath => Path.Combine(SmokeDirectory ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WukongGuard"), "settings.json");
 
@@ -22,6 +22,7 @@ internal static class SettingsStore
         catch { return "CtrlShiftG"; }
     }
 
+    internal static void SaveLanguage(string value) => Save(RegretPill.Shared.Language.Key, value);
     internal static void SaveHiddenAreaHints(bool enabled) => Save("HiddenAreaHints", enabled);
     internal static void SaveGamepadMenuHold(bool enabled) => Save("GamepadMenuHold", enabled);
 

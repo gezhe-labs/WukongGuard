@@ -11,7 +11,7 @@ namespace WukongGuard.Installer;
 
 internal static class Installation
 {
-    internal const string ProductVersion = "0.5.0-rc5";
+    internal const string ProductVersion = "0.5.0-rc6";
     private const string LoaderUrl =
         "https://github.com/czastack/B1CSharpLoader/releases/download/v0.0.8/B1CSharpLoader-0.0.8.zip";
     private const string LoaderSha256 =
@@ -122,16 +122,16 @@ internal static class Installation
         var temp = CreateTemporaryDirectory();
         try
         {
-            progress("校验安装包…");
+            progress(T("校验安装包…", "Verifying package…"));
             var packageRoot = ExtractAndVerifyPayload(temp);
             var gameBin = Path.Combine(gameRoot, "b1", "Binaries", "Win64");
             await EnsureLoaderAsync(gameBin, temp, progress);
             ConfigureLoader(gameBin);
-            progress("备份旧版并准备后悔药…");
+            progress(T("备份旧版并准备后悔药…", "Backing up the previous version and setting up RegretPill…"));
             InstallGuard(packageRoot, gameBin);
             GrantSessionAccess(SessionControl.ModDirectory(gameRoot), sessionUserSid);
             Log("Install succeeded. Game root: " + gameRoot);
-            progress("准备完成。");
+            progress(T("准备完成。", "Setup complete."));
         }
         finally { DeleteTemporaryDirectory(temp); }
     }
@@ -185,14 +185,14 @@ internal static class Installation
         var loader = Path.Combine(gameBin, "CSharpLoader", "CSharpModBase.dll");
         if (File.Exists(loader))
         {
-            progress("检测到已安装的 B1CSharpLoader。");
+            progress(T("检测到已安装的 B1CSharpLoader。", "Found an existing B1CSharpLoader installation."));
             return;
         }
         if (File.Exists(Path.Combine(gameBin, "version.dll"))
             || Directory.Exists(Path.Combine(gameBin, "CSharpLoader")))
             throw new InvalidOperationException("检测到其他 version.dll 或部分加载器文件。为避免覆盖其他 Mod，请先手动处理加载器冲突。");
 
-        progress("从作者官方 Release 下载 B1CSharpLoader…");
+        progress(T("从作者官方 Release 下载 B1CSharpLoader…", "Downloading B1CSharpLoader from the official release…"));
         var zip = Path.Combine(temp, "loader.zip");
         using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) })
         {
@@ -219,7 +219,7 @@ internal static class Installation
             if (!hash.Equals(LoaderSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("B1CSharpLoader 官方文件 SHA256 校验失败。安装已停止。");
         }
-        progress("校验加载器并安装…");
+        progress(T("校验加载器并安装…", "Verifying and installing the loader…"));
         var extraction = Path.Combine(temp, "loader");
         ZipFile.ExtractToDirectory(zip, extraction);
         var sourceBin = Path.Combine(extraction, "b1", "Binaries", "Win64");

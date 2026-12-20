@@ -1,0 +1,52 @@
+name: Windows client
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/bilingual-rc6']
+permissions:
+  contents: read
+jobs:
+  test-build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Rule and language tests
+        run: dotnet run -c Release --project WukongGuard.Tests
+      - name: Build the Windows client with the unchanged RC5 game module
+        run: |
+          git diff --exit-code f46cc8846021ad8d589e765f02d331694e983a4d HEAD -- WukongGuard ':!WukongGuard/release' ':!WukongGuard/*.md'
+          if ($LASTEXITCODE -ne 0) { throw 'Game module changed. A full game-reference build is required.' }
+          ./WukongGuard/release/build-package.ps1 -ReuseRc5Mod
+          ./WukongGuard.Installer/build.ps1
+      - name: Install, verify, exercise both UIs, and uninstall
+        run: ./WukongGuard.Installer/smoke-install.ps1
+      - name: Collect smoke reports
+        if: always()
+        run: |
+          Get-ChildItem WukongGuard.Installer/dist-stage -Recurse -Include '*smoke*.txt' -ErrorAction SilentlyContinue | Get-Content
+          if (Test-Path "$env:LOCALAPPDATA/WukongGuard/installer.log") {
+            Get-Content "$env:LOCALAPPDATA/WukongGuard/installer.log" -Tail 15
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: |
+            WukongGuard.Installer/dist-stage/smoke-*/ui-preview/
+            WukongGuard.Installer/dist-stage/smoke-*/input-preview/
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: WukongGuard.Installer/dist/*
+          if-no-files-found: error
+          retention-days: 5

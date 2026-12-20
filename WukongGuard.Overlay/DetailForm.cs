@@ -1,10 +1,14 @@
 using System.Drawing;
+using RegretPill.Shared;
 using System.Drawing.Drawing2D;
 
 namespace WukongGuard.Overlay;
 
 internal sealed class DetailForm : Form
 {
+    private readonly string id;
+    private readonly bool history;
+    private readonly Label title = new(), inputHint = new();
     private readonly string[] levels;
     private readonly IntPtr returnWindow;
     private readonly bool restoreGameFocus;
@@ -17,50 +21,42 @@ internal sealed class DetailForm : Form
     private int level;
     private bool foregroundOnClose;
 
-    internal DetailForm(string heading, string[] spoilerLevels, Rectangle screen,
-        IntPtr gameWindow, bool restoreGameFocus)
+    internal DetailForm(string id, string[] spoilerLevels, Rectangle screen,
+        IntPtr gameWindow, bool restoreGameFocus, bool history)
     {
         levels = (string[])spoilerLevels.Clone();
         returnWindow = gameWindow;
         this.restoreGameFocus = restoreGameFocus;
-        Text = "后悔药 · 更多提示";
+        this.id = id;
+        this.history = history;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
         KeyPreview = true;
         Width = 630;
-        Height = 190;
+        Height = 222;
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
         BackColor = Color.FromArgb(27, 24, 20);
         ForeColor = Color.FromArgb(245, 229, 199);
         Font = new Font("Microsoft YaHei UI", 10f);
         Opacity = 0.97;
 
-        var title = new Label
-        {
-            Text = heading,
-            Font = new Font(Font.FontFamily, 10f, FontStyle.Bold),
-            ForeColor = Color.FromArgb(225, 183, 104),
-            Location = new Point(20, 12), Size = new Size(585, 25)
-        };
-        message.Text = levels[0];
+        title.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
+        title.ForeColor = Color.FromArgb(225, 183, 104);
+        title.SetBounds(20, 12, 585, 25);
         message.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
-        message.SetBounds(20, 45, 588, 62);
-        levelLabel.Text = "提示级别 0 · 点击“更多提示”逐步揭示";
+        message.SetBounds(20, 44, 588, 92);
         levelLabel.ForeColor = Color.FromArgb(173, 163, 145);
-        levelLabel.SetBounds(20, 112, 575, 22);
-        var inputHint = new Label
-        {
-            Text = "Enter / 手柄 A：更多提示     Esc / 手柄 B：返回游戏",
-            ForeColor = Color.FromArgb(195, 174, 140),
-            Font = new Font(Font.FontFamily, 9f),
-            Location = new Point(20, 146), Size = new Size(375, 24)
-        };
-        ConfigureButton(more, "更多提示", new Rectangle(415, 144, 105, 31),
+        levelLabel.SetBounds(20, 140, 575, 25);
+        inputHint.ForeColor = Color.FromArgb(195, 174, 140);
+        inputHint.Font = new Font(Font.FontFamily, 9f);
+        inputHint.SetBounds(20, 178, 372, 26);
+        ConfigureButton(more, new Rectangle(398, 174, 120, 33),
             Color.FromArgb(67, 51, 33), Color.FromArgb(185, 143, 77));
-        ConfigureButton(dismiss, "关闭", new Rectangle(528, 144, 80, 31),
+        ConfigureButton(dismiss, new Rectangle(528, 174, 80, 33),
             Color.FromArgb(49, 44, 37), Color.FromArgb(125, 111, 91));
+        ApplyLanguage();
         more.Click += (_, _) => RevealNext();
         dismiss.Click += (_, _) => Close();
         Controls.AddRange(new Control[] { title, message, levelLabel, inputHint, more, dismiss });
@@ -128,15 +124,27 @@ internal sealed class DetailForm : Form
     {
         if (level >= 3) return;
         level++;
-        message.Text = levels[level];
-        levelLabel.Text = $"提示级别 {level}";
+        ApplyLanguage();
+    }
+
+    internal void ApplyLanguage()
+    {
+        Text = T("后悔药 · 更多提示", "RegretPill · More hints");
+        title.Text = AlertForm.Heading(id, history);
+        message.Text = AlertText.Level(id, levels, level);
+        levelLabel.Text = level == 0
+            ? T("提示级别 0 · 点击“更多提示”逐步揭示", "Hint level 0 · Select More hints to reveal the next clue")
+            : T($"提示级别 {level}", $"Hint level {level}");
+        inputHint.Text = T("Enter / 手柄 A：更多提示     Esc / 手柄 B：返回游戏",
+            "Enter / A · More hints     Esc / B · Back to game");
+        more.Text = T("更多提示", "More hints");
+        dismiss.Text = T("关闭", "Close");
         more.Enabled = level < 3;
     }
 
-    private static void ConfigureButton(Button button, string text, Rectangle bounds,
+    private static void ConfigureButton(Button button, Rectangle bounds,
         Color background, Color border)
     {
-        button.Text = text;
         button.Bounds = bounds;
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;

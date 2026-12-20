@@ -13,6 +13,7 @@ internal static class Program
             ApplicationConfiguration.Initialize();
             return InputSmoke.Run(args[2]);
         }
+        RegretPill.Shared.Language.Reload(SettingsStore.SettingsPath);
         using var singleInstance = new Mutex(true, "Local\\WukongGuardOverlay", out bool created);
         if (!created) return 0;
         ApplicationConfiguration.Initialize();

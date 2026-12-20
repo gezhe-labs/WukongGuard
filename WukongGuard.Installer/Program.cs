@@ -91,6 +91,7 @@ internal static class Program
             catch (Exception ex) { Installation.Log(ex.ToString()); return 1; }
         }
 
+        RegretPill.Shared.Language.Reload(UserPreferences.SettingsPath);
         using var singleInstance = new Mutex(true, @"Local\RegretPillLauncher", out var created);
         if (!created)
         {

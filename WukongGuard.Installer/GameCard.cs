@@ -5,15 +5,15 @@ namespace WukongGuard.Installer;
 internal sealed class GameCard : Panel
 {
     private Image? artwork;
-    private readonly Label gameName = UiStyle.Label("黑神话：悟空", 24, true);
+    private readonly Label gameName = UiStyle.Label("", 24, true);
     private readonly Label platform = UiStyle.Label("WINDOWS  /  STEAM", 9, true, UiStyle.Muted);
-    private readonly Label subtitle = UiStyle.Label("把遗憾留在游戏之外", 11, false, UiStyle.Muted);
-    private readonly Label status = UiStyle.Label("保护尚未启动", 12, true, UiStyle.Muted);
-    private readonly Label hint = UiStyle.Label("点击下方「启动保护」，再从 Steam 启动游戏。", 10, false, UiStyle.Muted);
-    private readonly Label pathTitle = UiStyle.Label("游戏目录", 9, false, UiStyle.Muted);
-    private readonly Label path = UiStyle.Label("自动识别游戏目录", 9);
-    private readonly RoundedButton configure = UiStyle.Button("游戏配置");
-    private readonly RoundedButton browse = UiStyle.Button("选择目录");
+    private readonly Label subtitle = UiStyle.Label("", 11, false, UiStyle.Muted);
+    private readonly Label status = UiStyle.Label("", 12, true, UiStyle.Muted);
+    private readonly Label hint = UiStyle.Label("", 10, false, UiStyle.Muted);
+    private readonly Label pathTitle = UiStyle.Label("", 9, false, UiStyle.Muted);
+    private readonly Label path = UiStyle.Label("", 9);
+    private readonly RoundedButton configure = UiStyle.Button("");
+    private readonly RoundedButton browse = UiStyle.Button("");
     private readonly ToolTip tips = new() { AutoPopDelay = 15000 };
     internal event EventHandler? ConfigureRequested;
     internal event EventHandler? BrowseRequested;
@@ -28,14 +28,14 @@ internal sealed class GameCard : Panel
         BackColor = UiStyle.Canvas;
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw, true);
-        configure.AccessibleName = "黑神话悟空游戏配置";
+        ApplyLanguage();
         configure.Click += (_, e) => ConfigureRequested?.Invoke(this, e);
         browse.Click += (_, e) => BrowseRequested?.Invoke(this, e);
         path.Cursor = Cursors.Hand;
         path.Click += (_, _) =>
         {
             if (FullPath.Length == 0) return;
-            try { Clipboard.SetText(FullPath); tips.Show("完整路径已复制", path, 1800); }
+            try { Clipboard.SetText(FullPath); tips.Show(T("完整路径已复制", "Full path copied"), path, 1800); }
             catch (System.Runtime.InteropServices.ExternalException) { }
         };
         Controls.AddRange(new Control[] { platform, gameName, subtitle, configure, status, hint,
@@ -45,19 +45,35 @@ internal sealed class GameCard : Panel
     internal void SetGamePath(string? value)
     {
         FullPath = value ?? "";
-        RefreshPathText();
-        tips.SetToolTip(path, FullPath.Length == 0 ? "选择包含游戏的 BlackMythWukong 文件夹" : FullPath + "\n点击复制完整路径");
+        UpdatePath();
         artwork?.Dispose();
         artwork = GameArtwork.Load(value);
         Invalidate();
     }
 
-    internal void SetStatus(StagePresentation presentation, string? detail = null)
+    internal void ApplyLanguage()
+    {
+        gameName.Text = T("黑神话：悟空", "Black Myth: Wukong");
+        subtitle.Text = T("把遗憾留在游戏之外", "Catch missables before you move on.");
+        pathTitle.Text = T("游戏目录", "Game folder");
+        configure.Text = T("游戏配置", "Game settings");
+        browse.Text = T("选择目录", "Browse");
+        configure.AccessibleName = T("黑神话悟空游戏配置", "Black Myth: Wukong settings");
+        UpdatePath();
+    }
+
+    private void UpdatePath()
+    {
+        RefreshPathText();
+        tips.SetToolTip(path, FullPath.Length == 0 ? T("选择包含游戏的 BlackMythWukong 文件夹", "Select the BlackMythWukong game folder") : FullPath + T("\n点击复制完整路径", "\nClick to copy the full path"));
+    }
+
+    internal void SetStatus(StagePresentation presentation, bool idle, string? detail = null)
     {
         status.Text = presentation.Heading;
         status.ForeColor = presentation.Color;
-        hint.Text = detail ?? (presentation.Heading == "保护尚未启动"
-            ? "点击下方「启动保护」，再从 Steam 启动游戏。" : presentation.Guidance);
+        hint.Text = detail ?? (idle
+            ? T("点击下方「启动保护」，再从 Steam 启动游戏。", "Click Start protection below, then launch the game from Steam.") : presentation.Guidance);
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -70,7 +86,7 @@ internal sealed class GameCard : Panel
         gameName.SetBounds(inset, P(Compact ? 64 : 68), Width - P(55), P(Compact ? 45 : 50));
         subtitle.SetBounds(inset, P(Compact ? 119 : 132), Width - P(55), P(28));
         subtitle.Visible = !Compact;
-        configure.SetBounds(right - P(112), P(24), P(112), P(38));
+        configure.SetBounds(right - P(150), P(24), P(150), P(38));
         status.SetBounds(inset, hero + P(20), Width - inset * 2, P(30));
         hint.SetBounds(inset, hero + P(56), Width - inset * 2, P(43));
         pathTitle.SetBounds(inset, hero + P(108), P(100), P(22));
@@ -81,7 +97,7 @@ internal sealed class GameCard : Panel
 
     private void RefreshPathText()
     {
-        if (FullPath.Length == 0) { path.Text = "尚未识别，请选择 BlackMythWukong 文件夹"; return; }
+        if (FullPath.Length == 0) { path.Text = T("尚未识别，请选择 BlackMythWukong 文件夹", "Game not found. Select the BlackMythWukong folder."); return; }
         if (TextRenderer.MeasureText(FullPath, path.Font).Width <= path.Width) { path.Text = FullPath; return; }
         var parts = FullPath.TrimEnd(Path.DirectorySeparatorChar).Split(Path.DirectorySeparatorChar);
         path.Text = Path.GetPathRoot(FullPath) + "…\\" + string.Join("\\", parts.TakeLast(3));
