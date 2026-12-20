@@ -30,11 +30,7 @@ internal sealed class LauncherForm : Form
     private readonly NotifyIcon tray = new();
     private readonly ToolStripMenuItem trayStatus = new() { Enabled = false };
     private readonly ToolStripMenuItem trayStop = new(), trayOpen = new(), traySettings = new(), trayQuit = new();
-    private readonly ComboBox language = new()
-    {
-        DropDownStyle = ComboBoxStyle.DropDownList, BackColor = UiStyle.Raised, ForeColor = UiStyle.Text,
-        FlatStyle = FlatStyle.Flat, AccessibleName = "语言 / Language"
-    };
+    private readonly ComboBox language = UiStyle.DropDown();
     private bool updatingLanguage;
     private readonly System.Windows.Forms.Timer sessionTimer = new() { Interval = 1000 };
     private readonly ToolTip tips = new() { AutoPopDelay = 15000 };
@@ -76,6 +72,7 @@ internal sealed class LauncherForm : Form
         header.BackColor = Color.FromArgb(27, 31, 38);
         header.Paint += PaintBrand;
         header.Controls.AddRange(new Control[] { brand, promise, version, language });
+        language.AccessibleName = "语言 / Language";
         language.SelectedIndexChanged += (_, _) => ChangeLanguage();
         cards.Controls.AddRange(new Control[] { gameCard, upcoming });
         upcoming.Controls.AddRange(new Control[] { upcomingMark, upcomingTitle, upcomingHint });

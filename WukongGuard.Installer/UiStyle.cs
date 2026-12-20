@@ -18,6 +18,20 @@ internal static class UiStyle
     internal static readonly Color Success = Color.FromArgb(135, 214, 169);
     internal static readonly Color Error = Color.FromArgb(244, 160, 151);
 
+    internal static ComboBox DropDown()
+    {
+        var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Raised,
+            ForeColor = Text, FlatStyle = FlatStyle.Flat, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = (int)(24 * PreviewScale) };
+        combo.DrawItem += (_, e) =>
+        {
+            using var brush = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Border : Raised);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, combo.Items[e.Index]?.ToString(), combo.Font,
+                Rectangle.Inflate(e.Bounds, -8, 0), Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        };
+        return combo;
+    }
+
     internal static RoundedButton Button(string text, bool primary = false) => new()
     {
         Text = text, Primary = primary, Height = 42,

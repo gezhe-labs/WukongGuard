@@ -43,6 +43,7 @@ internal static class InputSmoke
                 string[] source = { "若尚未击败幽魂，一旦进入旧观音禅院，幽魂将消失。", "一级测试", "二级测试", "三级测试" };
                 SettingsStore.SaveLanguage("en");
                 alert.ShowAlert(id, source);
+                Assert(WindowFocus.IsWindowVisible(alert.Handle), "Native toast window is visible");
                 Assert(Contains(alert, "The Wandering Wight") && Contains(alert, "Closes in"), "English toast");
                 Capture(alert, "toast-en.png");
                 SettingsStore.SaveLanguage("zh");
@@ -78,7 +79,7 @@ internal static class InputSmoke
                         throw new InvalidOperationException("Details opened without an explicit request");
                     samples++;
                 }
-                Assert(!alert.Visible, "The notification closes automatically after ten seconds");
+                Assert(!WindowFocus.IsWindowVisible(alert.Handle), "The notification closes automatically after ten seconds");
                 report.Add($"PASS: Toast never acquired foreground throughout notification and expiry ({samples} samples)");
                 report.Add($"NOTE: Foreground changes between other windows during test={externalChanges}");
                 SettingsStore.SaveLanguage("en");
@@ -101,8 +102,9 @@ internal static class InputSmoke
                 detail.Close();
                 await Task.Delay(250);
                 Assert(Contains(alert, "You can return") && Contains(alert, "Secret area"), "Queued secret area renders in English");
+                Assert(WindowFocus.IsWindowVisible(alert.Handle) && WindowFocus.GetForegroundWindow() != alert.Handle,
+                    "Queued toast is visible without activating");
                 foreground = WindowFocus.GetForegroundWindow();
-                AssertForeground(foreground);
                 alert.Close();
                 Assert(WindowFocus.GetForegroundWindow() == foreground,
                     "Showing again and exiting the overlay preserves foreground");

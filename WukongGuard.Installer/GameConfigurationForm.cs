@@ -96,15 +96,7 @@ internal sealed class GameConfigurationForm : Form
             ForeColor = UiStyle.Text, BackColor = UiStyle.Surface, AutoSize = false };
         var hiddenHint = UiStyle.Label("", 9, false, UiStyle.Muted);
         var keyTitle = UiStyle.Label("", 11, true);
-        var hotkey = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = UiStyle.Raised,
-            ForeColor = UiStyle.Text, FlatStyle = FlatStyle.Flat, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 24 };
-        hotkey.DrawItem += (_, e) =>
-        {
-            using var brush = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? UiStyle.Border : UiStyle.Raised);
-            e.Graphics.FillRectangle(brush, e.Bounds);
-            if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, hotkey.Items[e.Index]?.ToString(), hotkey.Font,
-                Rectangle.Inflate(e.Bounds, -8, 0), UiStyle.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        };
+        var hotkey = UiStyle.DropDown();
         hotkey.Items.AddRange(new object[] { "Ctrl+Shift+G", "Ctrl+Alt+Shift+G" });
         hotkey.SelectedIndex = UserPreferences.LoadMoreHotkey() == "CtrlAltShiftG" ? 1 : 0;
         var gamepad = new CheckBox { Text = "", Checked = UserPreferences.LoadGamepadMenuHold(),

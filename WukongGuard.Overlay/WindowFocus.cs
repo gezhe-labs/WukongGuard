@@ -14,6 +14,9 @@ internal static class WindowFocus
     internal static extern bool IsWindow(IntPtr window);
 
     [DllImport("user32.dll")]
+    internal static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
     internal static extern bool SetForegroundWindow(IntPtr window);
 
     internal static bool IsForeground(IntPtr window)

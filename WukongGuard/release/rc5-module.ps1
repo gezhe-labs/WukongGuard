@@ -16,6 +16,9 @@ function Get-Rc5Module([string]$Stage) {
     $result = Start-Process -FilePath $previous -ArgumentList @('--smoke-install','--game-root',('"' + $fixture + '"')) -PassThru -Wait
     if ($result.ExitCode -ne 0) { throw 'RC5 fixture install failed.' }
     $module = Join-Path $loader 'Mods\WukongGuard\WukongGuard.mod-disabled'
+    if ((Get-FileHash $module).Hash -ne '89DBB2CC29CAF223E67B3CD1E7FA991AB99B941B9AF3E8DA2E24A57AB53940C5') {
+        throw 'Unexpected game module hash.'
+    }
     Write-Host "Verified RC5 payload. Game module SHA256: $((Get-FileHash $module).Hash)"
     return $module
 }

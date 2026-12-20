@@ -160,7 +160,8 @@ internal sealed class AlertForm : Form
         Shown += (_, _) => HideAlert();
     }
 
-    private bool IsToastVisible => Visible && Opacity > 0 && detailForm == null;
+    private bool IsToastVisible => IsHandleCreated && WindowFocus.IsWindowVisible(Handle)
+        && Opacity > 0 && detailForm == null;
 
     internal void ShowAlert(string id, string[] spoilerLevels)
     {
@@ -210,10 +211,12 @@ internal sealed class AlertForm : Form
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
         Opacity = 0.96;
         var before = WindowFocus.GetForegroundWindow();
-        Show();
-        // BringToFront on a top-level Form can activate it. Raise without activation.
+        // WinForms Show() can activate this window before a later NOACTIVATE call.
+        // Show and raise the existing layered HWND in one non-activating operation.
         bool raised = SetWindowPos(Handle, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0,
-            0x0001 | 0x0002 | 0x0010 /* NOSIZE | NOMOVE | NOACTIVATE */);
+            0x0001 | 0x0002 | 0x0010 | 0x0040 /* NOSIZE | NOMOVE | NOACTIVATE | SHOWWINDOW */);
+        if (!raised) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        Refresh();
         OverlayLog.Write($"toast shown window={Handle} foreground_before={before} "
             + $"foreground_after={WindowFocus.GetForegroundWindow()} raised={raised}");
         StartInputListening();
@@ -423,7 +426,9 @@ internal sealed class AlertForm : Form
         bool wasVisible = IsToastVisible;
         countdownTimer.Stop();
         StopInputListening();
-        Hide();
+        if (IsHandleCreated)
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+                0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0080 /* NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | HIDEWINDOW */);
         if (wasVisible) OverlayLog.Write($"toast hidden window={Handle} foreground={WindowFocus.GetForegroundWindow()}");
         if (showNext && !IsDisposed && pendingAlerts.Count > 0)
             BeginInvoke(new Action(ShowNextPending));
