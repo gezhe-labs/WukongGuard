@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 if (Get-Process -Name 'b1-Win64-Shipping' -ErrorAction SilentlyContinue) { throw 'Close the real game before the smoke test.' }
 if (-not $Executable) { $Executable = Join-Path $PSScriptRoot 'dist\RegretPill-0.5.0-rc6.exe' }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
-$stage = Join-Path $PSScriptRoot 'dist-stage'
+$stage = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { Join-Path $PSScriptRoot 'dist-stage' }
 $fixture = Join-Path $stage ('smoke-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $bin = Join-Path $fixture 'b1\Binaries\Win64'
 $loader = Join-Path $bin 'CSharpLoader'

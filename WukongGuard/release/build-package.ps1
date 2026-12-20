@@ -38,7 +38,15 @@ function Copy-DirectoryContents([string]$source, [string]$destination) {
 
 if ($ReuseRc5Mod) {
     . (Join-Path $PSScriptRoot 'rc5-module.ps1')
-    $modDll = Get-Rc5Module (Split-Path $publish)
+    # Keep the legacy installer fixture short enough for Windows icacls.
+    $shortStage = Join-Path ([IO.Path]::GetTempPath()) ('rp-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+    try {
+        $previous = Get-Rc5Module $shortStage
+        $modDll = Join-Path (Split-Path $publish) 'WukongGuard.dll'
+        Copy-Item -LiteralPath $previous -Destination $modDll
+    } finally {
+        if (Test-Path -LiteralPath $shortStage) { Remove-Item -LiteralPath $shortStage -Recurse -Force }
+    }
 } else {
     & $dotnet restore (Join-Path $repo 'WukongGuard\WukongGuard.csproj') `
         "-p:GameBin=$gameBin" "-p:GameDll=$GameDll" --ignore-failed-sources --nologo

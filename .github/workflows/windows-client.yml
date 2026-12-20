@@ -32,7 +32,7 @@ jobs:
       - name: Collect smoke reports
         if: always()
         run: |
-          Get-ChildItem WukongGuard.Installer/dist-stage -Recurse -Include '*smoke*.txt' -ErrorAction SilentlyContinue | Get-Content
+          Get-ChildItem "$env:RUNNER_TEMP/smoke-*" -Recurse -Include '*smoke*.txt' -ErrorAction SilentlyContinue | Get-Content
           if (Test-Path "$env:LOCALAPPDATA/WukongGuard/installer.log") {
             Get-Content "$env:LOCALAPPDATA/WukongGuard/installer.log" -Tail 15
           }
@@ -41,8 +41,8 @@ jobs:
         with:
           name: smoke
           path: |
-            WukongGuard.Installer/dist-stage/smoke-*/ui-preview/
-            WukongGuard.Installer/dist-stage/smoke-*/input-preview/
+            ${{ runner.temp }}/smoke-*/ui-preview/
+            ${{ runner.temp }}/smoke-*/input-preview/
           retention-days: 5
       - uses: actions/upload-artifact@v4
         with:
