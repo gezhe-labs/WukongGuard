@@ -1,5 +1,12 @@
 # 后悔药发布检查
 
+## RC6 客户端构建
+
+- 全量构建使用本机游戏引用和原有的 `WukongGuard/release/build-package.ps1`。
+- 仅更新启动器与覆盖层时，Windows 工作流先核对游戏模块与 RC5 对应提交一致。使用 `-ReuseRc5Mod` 从 SHA-256 锁定的官方 RC5 EXE 在隔离测试目录提取已验证的模块。仅复用该 DLL，重新构建启动器、覆盖层及单文件包。游戏模块或规则有变化时必须全量构建。
+- `Shared/alerts.en.json` 通过规则 ID 对应 `WukongGuard/rules.json` 原文。对 13 条规则的四级提示、预览、系统语言、手动切换、待命状态、历史和显示中的提醒运行测试。安装及卸载使用模拟目录。
+- 发布采用通过 Windows 验证的同一份 EXE 和校验文件。下载后再次计算 SHA-256，核对 GitHub 附件及官网。
+
 ## 已可自动检查
 
 - `WukongGuard.Tests` 规则与触发边界检查。

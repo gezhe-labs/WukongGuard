@@ -21,6 +21,7 @@ internal sealed class AlertForm : Form
     private const uint VkG = 0x47;
     private readonly Label title = new();
     private readonly Label message = new();
+    internal Label MessageLabel => message;
     private readonly Label detail = new();
     private readonly Label countdown = new();
     private readonly NotifyIcon trayIcon = new();
@@ -69,16 +70,20 @@ internal sealed class AlertForm : Form
 
     internal AlertForm(bool exitWithGame = false, bool managedSession = false)
     {
+        SuspendLayout();
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        // Form.TopMost can promote even a hidden HWND on creation. Set TOPMOST
+        // only in the explicit SWP_NOACTIVATE call when a toast is requested.
         Width = 630;
         Height = 164;
         BackColor = Color.FromArgb(27, 24, 20);
         ForeColor = Color.FromArgb(245, 229, 199);
         Font = new Font("Microsoft YaHei UI", 10f);
-        Opacity = 0;
+        Opacity = 0.96;
 
         title.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
         title.ForeColor = Color.FromArgb(225, 183, 104);
@@ -95,6 +100,7 @@ internal sealed class AlertForm : Form
         countdown.SetBounds(20, 127, 350, 24);
 
         Controls.AddRange(new Control[] { title, message, detail, countdown });
+        ResumeLayout(true);
         Resize += (_, _) => SetRoundedRegion(this, 18);
         SetRoundedRegion(this, 18);
         var trayMenu = new ContextMenuStrip();
@@ -220,7 +226,6 @@ internal sealed class AlertForm : Form
         RenderAlert();
         var screen = Screen.FromHandle(GetGameWindowOrSelf()).Bounds;
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
-        Opacity = 0.96;
         var before = WindowFocus.GetForegroundWindow();
         // WinForms Show() can activate this window before a later NOACTIVATE call.
         // Show and raise the existing layered HWND in one non-activating operation.

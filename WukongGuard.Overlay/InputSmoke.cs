@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using RegretPill.Shared;
 using System.Drawing.Imaging;
+using System.Text.Json;
 
 namespace WukongGuard.Overlay;
 
@@ -26,7 +27,11 @@ internal static class InputSmoke
         foregroundFixture.Activate();
         WindowFocus.SetForegroundWindow(foregroundFixture.Handle);
         var previous = WindowFocus.GetForegroundWindow();
+        report.Add($"Fixture={foregroundFixture.Handle}, foreground before constructor={previous}");
         using var alert = new AlertForm(managedSession: true);
+        report.Add($"Foreground after constructor={WindowFocus.GetForegroundWindow()}");
+        alert.HandleCreated += (_, _) => report.Add($"Foreground on handle creation={WindowFocus.GetForegroundWindow()}");
+        alert.Activated += (_, _) => report.Add($"Unexpected toast activation at {Environment.TickCount64}");
         int exitCode = 1;
         alert.RunHidden(async () =>
         {
@@ -102,6 +107,7 @@ internal static class InputSmoke
                 more.PerformClick();
                 Assert(!more.Enabled && Contains(detail, "Defeat the Wandering Wight"), "Last English hint");
                 Capture(detail, "detail-en.png");
+                CheckHintLayout(alert.MessageLabel, detail.MessageLabel);
                 detail.Close();
                 await Task.Delay(250);
                 Assert(Contains(alert, "You can return") && Contains(alert, "Secret area"), "Queued secret area renders in English");
@@ -141,6 +147,32 @@ internal static class InputSmoke
             var actual = WindowFocus.GetForegroundWindow();
             if (actual != expected)
                 throw new InvalidOperationException($"Foreground changed: expected={expected}, actual={actual}");
+        }
+
+        void CheckHintLayout(Label toast, Label detail)
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "..", "rules.json");
+            if (!File.Exists(path)) return; // A standalone developer build has no installed rules.
+            using var rules = JsonDocument.Parse(File.ReadAllText(path));
+            var index = 0;
+            foreach (var rule in rules.RootElement.GetProperty("Rules").EnumerateArray())
+            {
+                var id = rule.GetProperty("Id").GetString()!;
+                var source = rule.GetProperty("Spoilers").Deserialize<string[]>()!;
+                for (int level = 0; level < 4; level++)
+                {
+                    foreach (var value in new[] { source[level], AlertText.Level(id, source, level) })
+                    {
+                        var label = level == 0 ? toast : detail;
+                        var size = TextRenderer.MeasureText(value, label.Font, new Size(label.Width, int.MaxValue),
+                            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                        if (size.Height > label.Height || size.Width > label.Width)
+                            throw new InvalidOperationException($"Hint clipped: {id}/{level} {size} in {label.Size}");
+                        index++;
+                    }
+                }
+            }
+            Assert(index == 104, "All 52 hints fit in both languages at the test desktop DPI");
         }
 
         void CheckMenuGesture()

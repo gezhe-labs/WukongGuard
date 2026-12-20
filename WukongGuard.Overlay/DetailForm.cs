@@ -13,6 +13,7 @@ internal sealed class DetailForm : Form
     private readonly IntPtr returnWindow;
     private readonly bool restoreGameFocus;
     private readonly Label message = new();
+    internal Label MessageLabel => message;
     private readonly Label levelLabel = new();
     private readonly Button more = new();
     private readonly Button dismiss = new();
@@ -29,6 +30,9 @@ internal sealed class DetailForm : Form
         this.restoreGameFocus = restoreGameFocus;
         this.id = id;
         this.history = history;
+        SuspendLayout();
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -36,7 +40,6 @@ internal sealed class DetailForm : Form
         KeyPreview = true;
         Width = 630;
         Height = 222;
-        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
         BackColor = Color.FromArgb(27, 24, 20);
         ForeColor = Color.FromArgb(245, 229, 199);
         Font = new Font("Microsoft YaHei UI", 10f);
@@ -60,6 +63,8 @@ internal sealed class DetailForm : Form
         more.Click += (_, _) => RevealNext();
         dismiss.Click += (_, _) => Close();
         Controls.AddRange(new Control[] { title, message, levelLabel, inputHint, more, dismiss });
+        ResumeLayout(true);
+        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + 80);
         Resize += (_, _) => SetRoundedRegion(this, 18);
         more.Resize += (_, _) => SetRoundedRegion(more, 10);
         dismiss.Resize += (_, _) => SetRoundedRegion(dismiss, 10);
