@@ -20,8 +20,7 @@ internal static class Program
         using var form = new AlertForm(args.Contains("--exit-with-game", StringComparer.Ordinal),
             args.Contains("--managed-session", StringComparer.Ordinal));
         var server = new Thread(() => Serve(form)) { IsBackground = true, Name = "WukongGuard pipe" };
-        server.Start();
-        Application.Run(form);
+        form.RunHidden(server.Start);
         return 0;
     }
 

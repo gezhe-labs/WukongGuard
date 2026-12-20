@@ -28,7 +28,7 @@ internal static class InputSmoke
         var previous = WindowFocus.GetForegroundWindow();
         using var alert = new AlertForm(managedSession: true);
         int exitCode = 1;
-        alert.Shown += async (_, _) =>
+        alert.RunHidden(async () =>
         {
             try
             {
@@ -36,6 +36,7 @@ internal static class InputSmoke
                 await Task.Delay(100);
                 var foreground = WindowFocus.GetForegroundWindow();
                 report.Add($"Foreground before_start={previous}, after_start={foreground}, toast={alert.Handle}");
+                Assert(!WindowFocus.IsWindowVisible(alert.Handle), "No window shown on startup");
                 Assert(foreground != IntPtr.Zero && foreground != alert.Handle,
                     "Starting the hidden overlay does not take foreground");
                 if (foreground != previous) report.Add("NOTE: Another foreground change occurred during startup");
@@ -44,6 +45,8 @@ internal static class InputSmoke
                 SettingsStore.SaveLanguage("en");
                 alert.ShowAlert(id, source);
                 Assert(WindowFocus.IsWindowVisible(alert.Handle), "Native toast window is visible");
+                Assert(alert.Controls.OfType<Label>().All(l => WindowFocus.IsWindowVisible(l.Handle)),
+                    "All toast labels are visible");
                 Assert(Contains(alert, "The Wandering Wight") && Contains(alert, "Closes in"), "English toast");
                 Capture(alert, "toast-en.png");
                 SettingsStore.SaveLanguage("zh");
@@ -118,8 +121,7 @@ internal static class InputSmoke
                 if (!alert.IsDisposed) alert.Close();
                 if (owned && WindowFocus.IsWindow(previous)) WindowFocus.SetForegroundWindow(previous);
             }
-        };
-        Application.Run(alert);
+        });
         return exitCode;
 
         bool Contains(Form form, string value) => form.Controls.OfType<Label>().Any(l => l.Text.Contains(value));

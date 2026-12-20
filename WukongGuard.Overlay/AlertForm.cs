@@ -157,7 +157,18 @@ internal sealed class AlertForm : Form
             trayIcon.Dispose();
             trayMenu.Dispose();
         };
-        Shown += (_, _) => HideAlert();
+    }
+
+    internal void RunHidden(Action ready)
+    {
+        // Application.Run(this) makes a main form visible and may focus it at startup.
+        // Create the pipe target without showing it. Only ShowAlertCore can display it.
+        using var context = new ApplicationContext();
+        FormClosed += (_, _) => context.ExitThread();
+        _ = Handle;
+        foreach (Control child in Controls) _ = child.Handle;
+        BeginInvoke(ready);
+        Application.Run(context);
     }
 
     private bool IsToastVisible => IsHandleCreated && WindowFocus.IsWindowVisible(Handle)
