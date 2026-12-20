@@ -7,7 +7,7 @@
   <ItemGroup>
     <Compile Include="..\WukongGuard\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Language.cs" Link="Shared\Language.cs" />
-    <EmbeddedResource Include="..\Shared\alerts.en.json" LogicalName="alerts.en.json" />
+    <EmbeddedResource Include="..\Shared\alerts.en.json" LogicalName="alerts.en.json" WithCulture="false" />
     <Using Include="RegretPill.Shared.Language" Static="true" />
   </ItemGroup>
 </Project>

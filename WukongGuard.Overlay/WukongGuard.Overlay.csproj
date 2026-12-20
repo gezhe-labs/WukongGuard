@@ -13,7 +13,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\HistoryStore.cs" Link="Shared\HistoryStore.cs" />
     <Compile Include="..\Shared\Language.cs" Link="Shared\Language.cs" />
-    <EmbeddedResource Include="..\Shared\alerts.en.json" LogicalName="alerts.en.json" />
+    <EmbeddedResource Include="..\Shared\alerts.en.json" LogicalName="alerts.en.json" WithCulture="false" />
     <Using Include="RegretPill.Shared.Language" Static="true" />
   </ItemGroup>
 </Project>
