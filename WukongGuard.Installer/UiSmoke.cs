@@ -89,8 +89,13 @@ internal static class UiSmoke
                     config.PreviewPage(1);
                     Assert(entry.Display(0) == entry.Levels[0] && config.Text.Contains("配置"), "History retains original Chinese");
                     Capture(config, "config-zh.png");
+                    config.Hide();
                     Language.Select("en");
                     config.ApplyLanguage();
+                    config.Show();
+                    var list = config.Controls.OfType<Panel>().SelectMany(page => page.Controls.OfType<ListView>()).Single();
+                    Assert(list.Items[0].SubItems[1].Text == entry.Display(0) && entry.Display(0).StartsWith("You can return"),
+                        "Hidden configuration refreshes its selected history page before reopening");
                     for (int page = 0; page < 3; page++)
                     { config.PreviewPage(page); VerifyButtons(config, "configuration page " + page); Capture(config, "config-" + page + ".png"); }
                     using (var detail = new HistoryDetailForm(RegretPill.Shared.HistoryStore.Load()[0])

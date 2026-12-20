@@ -40,7 +40,8 @@ internal sealed class GameConfigurationForm : Form
         saved.ForeColor = UiStyle.Muted;
         feedback.Text = "";
         refreshPageText?.Invoke();
-        if (pages[1].Visible) RefreshHistory();
+        // A selected history page can be hidden with its owner in the tray.
+        if (tabs[1].Primary) RefreshHistory();
         RefreshDiagnostics();
     }
 
